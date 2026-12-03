@@ -1,9 +1,11 @@
 # Atlas
 
+> **Regra mãe:** leia [../AGENTS.md](../AGENTS.md) antes de editar ou commitar (regras da plataforma, estilo e limite diário de commits, `desktop:prep`).
+
 - Uma tarefa por vez, pela ficha em docs/plano/fase-N.md (como trabalhar: docs/plano/README.md). Leia a ficha, os arquivos que ela cita e este arquivo; VISAO, ARQUITETURA e ROADMAP só quando a ficha mandar ou para planejar uma fase.
 - Não decida arquitetura fora da ficha. Se a ficha não bate com o código, pare e reporte.
-- Para cada mudança é feito um commit, no usuário do git, sem coautoria e respeitando o limite diário (../CLAUDE.md). A mensagem começa com a categoria entre parênteses, explicando o porquê do commit: `(feature)`, `(bug fix)`, `(performance)`, `(refactor)`, `(visual)`, `(test)`, `(docs)`, `(chore)`. Ex.: `(performance) viewport reuses idle bake workers`. Ao fim de cada tarefa: typecheck e testes passando, ficha marcada ✅ e uma linha no progress.md.
-- Opus planeja (fichas em docs/plano/) e delega a implementação ao Sonnet (esforço medium), uma tarefa por subagente. O Opus implementa direto o que é visual (render, receitas, sprites, assets) e o que o usuário pedir (ex.: mapas de exemplo). O estilo Pixel está em espera: assets novos só no Ilustrado, sem quebrar o Pixel. Ver ../CLAUDE.md.
+- Ao fim de cada tarefa: `npm run typecheck` e `npm test` passando, ficha marcada ✅, uma linha no `progress.md` e commit seguindo `../AGENTS.md`.
+- Opus planeja (fichas em docs/plano/) e delega a implementação ao Sonnet (esforço medium), uma tarefa por subagente. O Opus implementa direto o que é visual (render, receitas, sprites, assets) e o que o usuário pedir (ex.: mapas de exemplo). O estilo Pixel está em espera: assets novos só no Ilustrado, sem quebrar o Pixel. Ver `../AGENTS.md`.
 - Ao fim de cada fase, resuma no progress.md o que foi implementado, a validação e as pendências reais.
 - O documento do mapa guarda significado (cômodos, paredes, receitas, IDs de assets), nunca pixels de objetos. Toda automação produz entidades comuns e editáveis.
 - O app tem de ser completo só com a coleção da casa (procedural + public/colecao/). Todo asset achado tem licença que permite redistribuir e entra em docs/LICENCAS.md. Importações do mestre ficam em data-private/ ou no IndexedDB: nunca no git, em public/ ou em dist/.
