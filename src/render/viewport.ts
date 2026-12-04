@@ -213,7 +213,7 @@ type Interacao =
   | { tipo: 'cômodo'; apagar: boolean; sala: string; criado: boolean; gesto: Gesto; ini: [number, number]; atual: [number, number]; retangulo: boolean; visitadas: Set<number> }
   | { tipo: 'comodo-circulo'; centro: Ponto; atual: Ponto; lados: number; tipoComodo: string }
   | { tipo: 'comodo-poligono'; pontos: Ponto[]; atual: Ponto; tipoComodo: string }
-  | { tipo: 'terreno'; apagar: boolean; gesto: Gesto; ultimo: Ponto; presenca: boolean }
+  | { tipo: 'terreno'; apagar: boolean; gesto: Gesto; ultimo: Ponto; presenca: boolean; pintadas: Set<number> }
   | { tipo: 'espalhar'; apagar: boolean; gesto: Gesto; ultimo: Ponto; semente: number }
   /** O pincel de objeto no modo Vários: arrastar carimba de novo a cada passo, tudo num desfazer só. */
   | { tipo: 'carimbar'; gesto: Gesto; ultimo: Ponto; livre: boolean; postos: string[]; nome: string }
@@ -635,7 +635,8 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     const comSprite = f === 'objeto' && receita?.tipo === 'piso';
     if (!comSprite && fantasmaSprite) limparFantasmaSprite();
     const objetoFantasma = fantasmaC.getChildByLabel('fantasma-objeto');
-    if (!ponteiro || interacao || !['objeto', 'luz', 'peca', 'regiao', 'abertura', 'comodo', 'borracha', 'terreno', 'presenca', 'espalhar'].includes(f)) { if (objetoFantasma) objetoFantasma.visible = false; return; }
+    const pintandoComPincel = interacao?.tipo === 'terreno';
+    if (!ponteiro || (interacao && !pintandoComPincel) || !['objeto', 'luz', 'peca', 'regiao', 'abertura', 'comodo', 'borracha', 'terreno', 'presenca', 'espalhar'].includes(f)) { if (objetoFantasma) objetoFantasma.visible = false; return; }
     const livre = f === 'objeto' || f === 'luz' ? livreParaObjeto(objetosNaGrade(), m.grid.snap, altPressionado) : !m.grid.snap || altPressionado;
     const p: Ponto = [encaixar(ponteiro[0], m.grid, 0, 0.5, livre), encaixar(ponteiro[1], m.grid, 1, 0.5, livre)];
     if (f === 'comodo' || f === 'borracha') {
@@ -653,8 +654,9 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     if (f === 'presenca') { const cp = hexParaNumero(pincelDePresenca(pincel.presenca.brush)?.cor ?? '#ffffff'); fantasmaG.circle(ponteiro[0], ponteiro[1], pincel.presenca.raio).fill({ color: cp, alpha: 0.2 }).stroke({ width: px(1.5), color: cp, alpha: 0.9 }); return; }
     if (f === 'terreno') {
       const emRelevo = pincel.terreno.modo === 'relevo';
-      const c = emRelevo ? corDaLinhaDeNivel(pincel.terreno.altura ?? 0) : hexParaNumero(materialDe(pincel.terreno.material).claro);
-      fantasmaG.circle(ponteiro[0], ponteiro[1], pincel.terreno.raio).fill({ color: c, alpha: 0.18 }).stroke({ width: px(1.5), color: emRelevo ? c : cor, alpha: 0.9 });
+      const apagando = (interacao?.tipo === 'terreno' && interacao.apagar) || altPressionado;
+      const c = apagando ? 0xff6b6b : emRelevo ? corDaLinhaDeNivel(pincel.terreno.altura ?? 0) : hexParaNumero(materialDe(pincel.terreno.material).claro);
+      fantasmaG.circle(ponteiro[0], ponteiro[1], pincel.terreno.raio).fill({ color: c, alpha: interacao?.tipo === 'terreno' ? 0.08 : 0.18 }).stroke({ width: px(1.5), color: apagando || emRelevo ? c : cor, alpha: 0.9 });
       return;
     }
     if (f === 'luz') {
@@ -751,6 +753,7 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     ultimoAndar = andarAtual();
     ultimoConstruir = ctxAndar().construir;
     pararTransicao(); vistoDoDoc = estadoDoDoc(m);
+    cena.limparPreviaTerreno();
     desenharBase(m); desenharGrade(); gradeSuja = false; desenharRelevo(); desenharSelecao(); desenharLaco(); desenharFantasma(); aplicarEstilo();
     cena.sincronizar(m, null, false, visaoDoClima(m), ctxAndar());
   }
@@ -760,10 +763,12 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     if (pecaRemotaPendente && (e.mudancas.completo || e.mudancas.colecoes.tokens?.includes(pecaRemotaPendente.id))) {
       limparPecaRemotaPendente();
     }
+    if (e.tipo === 'desfazer' || e.tipo === 'refazer' || e.tipo === 'cancelar') cena.limparPreviaTerreno();
     if (e.mudancas.completo || ultimoAndar !== andarAtual()) { redesenharTudo(); if (e.tipo === 'substituir') enquadrarMapa(); return; }
     const mud = e.mudancas, mAndar = doc();
     if (mud.campos.some(c => ['backdrop', 'bounds', 'grid'].includes(c)) || mud.campos.includes('levels')) { desenharBase(mAndar); gradeSuja = true; }
     if (mud.campos.some(c => ['backdrop', 'bounds', 'grid', 'style'].includes(c))) aplicarEstilo();
+    if (mud.campos.includes('terrain')) desenharRelevo();
     if (mud.campos.includes('climate') || mud.campos.includes('finish')) {
       // Só troca de clima (ou desfazer e refazer) anima; arrastar um controle fino do inspetor acompanha na hora.
       const antes = estadoExibido(), trocou = antes.climate.preset !== mAndar.climate.preset || e.tipo === 'desfazer' || e.tipo === 'refazer';
@@ -773,7 +778,8 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     const mParaCena = interacao?.tipo === 'peca-remota' && interacao.semGrade && interacao.moveu && mAndar.tokens[interacao.id]
       ? { ...mAndar, tokens: { ...mAndar.tokens, [interacao.id]: { ...mAndar.tokens[interacao.id]!, position: interacao.para } } }
       : mAndar;
-    cena.sincronizar(mParaCena, mud, e.tipo === 'executar' || e.tipo === 'refazer' || e.tipo === 'concluir', visaoDoClima(mAndar), ctxAndar());
+    const adiarTerreno = e.tipo === 'gesto' && interacao?.tipo === 'terreno' && !interacao.presenca;
+    cena.sincronizar(mParaCena, mud, e.tipo === 'executar' || e.tipo === 'refazer' || e.tipo === 'concluir', visaoDoClima(mAndar), ctxAndar(), adiarTerreno ? { adiarTerreno: true } : undefined);
     if (transicao) aplicarAcabamento();
     vistoDoDoc = estadoDoDoc(mAndar);
     camadaSuja = true;
@@ -883,17 +889,29 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
   function pintarTerreno(p: Ponto, anterior: Ponto | null): void {
     const i = interacao; if (i?.tipo !== 'terreno') return;
     const m = doc(), pincel = ponte.pincel(), raio = i.presenca ? pincel.presenca.raio : pincel.terreno.raio, res = m.terrain.resolution, cols = Math.ceil(m.bounds.width / res), lins = Math.ceil(m.bounds.height / res);
+    if (!i.presenca) {
+      const emRelevo = pincel.terreno.modo === 'relevo';
+      const corPrevia = emRelevo
+        ? (i.apagar ? 0x8ea0b5 : corDaLinhaDeNivel(pincel.terreno.altura ?? 0))
+        : i.apagar
+          ? (m.terrain.base !== 'vazio' ? hexParaNumero(materialDe(m.terrain.base).base) : 0x161a24)
+          : hexParaNumero(materialDe(pincel.terreno.material).base);
+      cena.pintarPreviaTerreno(anterior ? [anterior, p] : [p], raio, corPrevia, emRelevo ? 0.34 : 0.88);
+    }
     const pontos: Ponto[] = [];
     if (anterior) { const d = Math.hypot(p[0] - anterior[0], p[1] - anterior[1]), n = Math.max(1, Math.ceil(d / Math.max(0.1, raio / 2))); for (let k = 1; k <= n; k++) pontos.push([anterior[0] + ((p[0] - anterior[0]) * k) / n, anterior[1] + ((p[1] - anterior[1]) * k) / n]); } else pontos.push(p);
     const unicas = new Map<number, [number, number]>();
-    for (const q of pontos) for (const c of celulasDoDisco(q, raio, res, cols, lins)) unicas.set(chaveCel(c[0], c[1]), c);
+    for (const q of pontos) for (const c of celulasDoDisco(q, raio, res, cols, lins)) {
+      const k = chaveCel(c[0], c[1]);
+      if (!i.pintadas.has(k)) { i.pintadas.add(k); unicas.set(k, c); }
+    }
     if (!unicas.size) return;
     const celulas = [...unicas.values()];
     const andar = andarAtual();
     const comando = i.presenca
       ? (i.apagar ? { tipo: 'presenca.apagar' as const, brush: null, celulas, ...(andar !== null ? { levelId: andar } : {}) } : { tipo: 'presenca.pintar' as const, brush: pincel.presenca.brush, celulas, ...(andar !== null ? { levelId: andar } : {}) })
       : comandoDoPincelDeTerreno(pincel.terreno, celulas, i.apagar);
-    if (!tentar(() => i.gesto.aplicar(comando))) { i.gesto.cancelar(); interacao = null; }
+    if (!tentar(() => i.gesto.aplicar(comando))) { i.gesto.cancelar(); if (!i.presenca) cena.limparPreviaTerreno(); interacao = null; }
   }
 
   /** O ponto encaixado nos vértices da grade e, se `ini` existe, preso ao eixo mais próximo: paredes são retas na grade. */
@@ -936,7 +954,7 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     }
     if (f === 'terreno' || f === 'presenca') {
       const presenca = f === 'presenca', nome = presenca ? 'presença' : pincel.terreno.modo === 'relevo' ? 'relevo' : 'terreno';
-      interacao = { tipo: 'terreno', presenca, apagar: e.altKey, gesto: store.iniciarGesto(e.altKey ? `Apagar ${nome}` : `Pintar ${nome}`), ultimo: p }; pintarTerreno(p, null); return;
+      interacao = { tipo: 'terreno', presenca, apagar: e.altKey, gesto: store.iniciarGesto(e.altKey ? `Apagar ${nome}` : `Pintar ${nome}`), ultimo: p, pintadas: new Set() }; pintarTerreno(p, null); return;
     }
     if (f === 'parede') { const q = pontoDeParede(m, p, undefined, livre); interacao = { tipo: 'parede', ini: q, fim: q }; return; }
     if (f === 'abertura') {
@@ -1449,7 +1467,10 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
         if (r >= 0.8) concluirContorno(circulo(i.centro, r, i.lados), i.tipoComodo);
       } else if (i.tipo === 'alinhamento-grade') {
         if (cancelado) i.gesto.cancelar(); else i.gesto.concluir();
-      } else if (i.tipo === 'terreno' || i.tipo === 'espalhar') { if (cancelado) i.gesto.cancelar(); else i.gesto.concluir(); }
+      } else if (i.tipo === 'terreno') {
+        if (cancelado) { i.gesto.cancelar(); if (!i.presenca) cena.limparPreviaTerreno(); }
+        else { i.gesto.concluir(); if (!i.presenca) cena.finalizarPreviaTerreno(); }
+      } else if (i.tipo === 'espalhar') { if (cancelado) i.gesto.cancelar(); else i.gesto.concluir(); }
       else if (i.tipo === 'carimbar') {
         if (cancelado) i.gesto.cancelar();
         else { i.gesto.concluir(); if (i.postos.length && ponte.pincel().objeto.selecionarAoPor) ponte.definirSelecao(i.postos.map(id => ({ colecao: 'props' as const, id }))); }
@@ -1486,7 +1507,7 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
       e.stopImmediatePropagation();
       const i = interacao; interacao = null;
       if ((i.tipo === 'mover' || i.tipo === 'peca' || i.tipo === 'deslizar' || i.tipo === 'alinhamento-grade') && i.gesto) i.gesto.cancelar();
-      else if (i.tipo === 'cômodo' || i.tipo === 'terreno' || i.tipo === 'espalhar' || i.tipo === 'carimbar') i.gesto.cancelar();
+      else if (i.tipo === 'cômodo' || i.tipo === 'terreno' || i.tipo === 'espalhar' || i.tipo === 'carimbar') { i.gesto.cancelar(); if (i.tipo === 'terreno' && !i.presenca) cena.limparPreviaTerreno(); }
       camadaSuja = true; cursor();
     }
   };

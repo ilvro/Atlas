@@ -71,7 +71,13 @@ export interface ContextoDoAndar {
 export interface Cena {
   readonly raiz: Container;
   /** `mudancas === null` refaz tudo. */
-  sincronizar(m: MapaAtlas, mudancas: Mudancas | null, comPop: boolean, visaoDoClima?: MapaAtlas, contextoAndar?: ContextoDoAndar): void;
+  sincronizar(m: MapaAtlas, mudancas: Mudancas | null, comPop: boolean, visaoDoClima?: MapaAtlas, contextoAndar?: ContextoDoAndar, opcoes?: { adiarTerreno?: boolean }): void;
+  /** Pinta imediatamente na camada de prévia de terreno (60 fps durante arrasto do pincel, antes do bake chegar). */
+  pintarPreviaTerreno(pontos: readonly Ponto[], raio: number, cor: number, alpha: number): void;
+  /** Marca o fim da pincelada: limpa a prévia assim que os ladrilhos de prévia do terreno chegarem (ou já, se nada estiver pendente). */
+  finalizarPreviaTerreno(): void;
+  /** Limpa imediatamente a prévia de terreno (cancelar, desfazer, trocar de mapa). */
+  limparPreviaTerreno(): void;
   /** Só a atmosfera (luz, neblina, partículas) com o clima de `visao`: o que a transição de clima chama a cada quadro. */
   atualizarAtmosfera(visao: MapaAtlas): void;
   /** Avança as animações de entrada e a tremulação das luzes. */
@@ -129,7 +135,7 @@ interface AlvoDeVisao { caixa: readonly [number, number, number, number]; prios:
 interface Entrada { c: Container; placeholder: Graphics; sprite: Sprite | null; texAltura: Texture | null; chave: string; chaveTextura: string | null; chavePrevia?: string | null; alphaAlvo?: number }
 
 export function criarCena(op: OpcoesDaCena): Cena {
-  const raiz = new Container(), mundoIluminado = new Container(), terrenoC = new Container(), veuTerrenoG = new Graphics(), submersosC = Object.assign(new Container(), { sortableChildren: true }), escarpasC = new Container(), comodosC = new Container(), objetosC = Object.assign(new Container(), { sortableChildren: true }), paredesG = new Graphics(), fantasmaAndarG = new Graphics();
+  const raiz = new Container(), mundoIluminado = new Container(), terrenoC = new Container(), previaTerrenoG = new Graphics(), veuTerrenoG = new Graphics(), submersosC = Object.assign(new Container(), { sortableChildren: true }), escarpasC = new Container(), comodosC = new Container(), objetosC = Object.assign(new Container(), { sortableChildren: true }), paredesG = new Graphics(), fantasmaAndarG = new Graphics();
   const marcasG = new Graphics(), regioesC = new Container(), luzesC = new Container(), pecasC = new Container(), pecasOcultaveisC = new Container(), pecasVisiveisC = new Container(), tituloC = new Container();
   const refMundoPecas = new Sprite(Texture.WHITE);
   refMundoPecas.renderable = false;
@@ -139,7 +145,7 @@ export function criarCena(op: OpcoesDaCena): Cena {
   const halos = criarHalos(luz, telhados), fumaca = criarFumaca();
   // A tinta do chão (presença natural) cobre o piso, mas não a face de rocha das escarpas, que sobe acima dela.
   // No Ilustrado, a composição de luz renderiza `mundoIluminado` em `corRT`, escreve HDR em `hdrRT` e aplica bloom em `composicaoDeLuz.sprite`; no Pixel, `luz.sprite` multiplica em 8 bits. Marcadores, regiões e peças ficam por cima.
-  mundoIluminado.addChild(terrenoC, presenca.submerso, submersosC, agua.raiz, veuTerrenoG, comodosC, presenca.chao, tempo.chao, escarpasC, contato.raiz, sombras.raiz, objetosC, tempo.chapeus, cachoeiras.raiz, paredesG, fantasmaAndarG, presenca.abaixo);
+  mundoIluminado.addChild(terrenoC, presenca.submerso, submersosC, agua.raiz, previaTerrenoG, veuTerrenoG, comodosC, presenca.chao, tempo.chao, escarpasC, contato.raiz, sombras.raiz, objetosC, tempo.chapeus, cachoeiras.raiz, paredesG, fantasmaAndarG, presenca.abaixo);
   raiz.addChild(mundoIluminado, composicaoDeLuz.sprite, luz.sprite, presenca.acima, halos.raiz, fumaca.raiz, neblina.raiz, particulas.raiz, bordas.raiz, regioesC, luzesC, marcasG, telhados.fachadaRaiz, refMundoPecas, pecasC, telhados.raiz, nevoa.sprite, tituloC);
 
   let mapa: MapaAtlas | null = null, vistaDaCena: Vista = 'construir', destruida = false, pintandoAgora = 0, ultimoQuadro = -1;
@@ -160,6 +166,21 @@ export function criarCena(op: OpcoesDaCena): Cena {
   const animacoes: { alvo: Container; t0: number; dur: number; final: number }[] = [];
   let terrenoTimer: ReturnType<typeof setTimeout> | null = null;
   let terrenoRefinoTimer: ReturnType<typeof setTimeout> | null = null;
+  let previaTerrenoAguardando = false;
+  const terrenosAguardandoPrevia = new Set<string>();
+  let ultimoRelevo: MapaAtlas['terrain']['relief'] = undefined;
+
+  function limparPreviaTerreno(): void {
+    previaTerrenoG.clear();
+    previaTerrenoAguardando = false;
+    terrenosAguardandoPrevia.clear();
+    op.aoPintar?.();
+  }
+
+  function marcarTerrenoPreviaConcluido(chave: string): void {
+    if (!terrenosAguardandoPrevia.delete(chave)) return;
+    if (previaTerrenoAguardando && terrenosAguardandoPrevia.size === 0) limparPreviaTerreno();
+  }
 
   // Texturas compartilhadas por chave, com contagem de uso: quando ninguém mais usa, saem da GPU.
   const texturas = new Map<string, { tex: Texture; texAltura: Texture | null; usos: number }>();
@@ -261,7 +282,7 @@ export function criarCena(op: OpcoesDaCena): Cena {
     if (visao) pendentes.set(chave, { pedido, ...visao });
     op.baker.pedir(chave, pedido, usarPrevia ? 1 : prioridade).then(r => {
       aplicarResultado(chave, r, false);
-    }).catch(erro => { if (!(erro instanceof ErroDeBakeCancelado)) console.warn('Atlas: falha ao pintar', erro); }).finally(() => { pintandoAgora--; pendentes.delete(chave); });
+    }).catch(erro => { if (!(erro instanceof ErroDeBakeCancelado)) console.warn('Atlas: falha ao pintar', erro); }).finally(() => { pintandoAgora--; pendentes.delete(chave); if (tipo === 'terreno') marcarTerrenoPreviaConcluido(chave); });
   }
 
   const pixelRes0 = (m: MapaAtlas): boolean => m.style.renderer === 'pixel';
@@ -281,6 +302,7 @@ export function criarCena(op: OpcoesDaCena): Cena {
       terrenos.clear();
       cenaDeAltura.limparTerreno();
       agua.aplicar(undefined, m);
+      if (previaTerrenoAguardando) limparPreviaTerreno();
       return;
     }
     const estilo = m.style.renderer, res = resolucaoDe(m, 'terreno');
@@ -307,7 +329,10 @@ export function criarCena(op: OpcoesDaCena): Cena {
       const k = `${l.i},${l.j}`, ent = terrenos.get(k);
       return !ent || ent.chave !== chaveDoTerreno(l.entrada, res, estilo);
     });
-    if (!mudados.length) return;
+    if (!mudados.length) {
+      if (previaTerrenoAguardando && terrenosAguardandoPrevia.size === 0) limparPreviaTerreno();
+      return;
+    }
 
     const pedirLadrilhos = () => {
       terrenoTimer = null;
@@ -319,10 +344,11 @@ export function criarCena(op: OpcoesDaCena): Cena {
       const ordenados = vis ? [...ladrilhos].sort((a, b) => dist(a) - dist(b)) : ladrilhos;
       const baseTexturas = baseDasTexturas();
       const resPrevia = Math.max(1, res / 4);
-      // No projetor com névoa, o terreno cresce a cada passo do jogador: assa a prévia (1/4) na hora para revelar
-      // sem buracos nem travar os workers, e adia o refino em alta resolução até o movimento assentar.
-      const incrementalNoProjetor = terrenoEfemero && estilo === 'illustrated' && terrenos.size > 0;
+      // Em edições incrementais no Ilustrado (pinceladas no editor ou névoa no projetor): assa a prévia (1/4, 16× menos pixels,
+      // sem IndexedDB) na hora para aparecer em dezenas de ms, e adia o refino em alta resolução até as pinceladas assentarem.
+      const incremental = estilo === 'illustrated' && terrenos.size > 0;
       const paraRefinar: typeof ordenados = [];
+      terrenosAguardandoPrevia.clear();
       for (const l of ordenados) {
         const k = `${l.i},${l.j}`;
         const naTela = visivel(l.caixa.x, l.caixa.y, l.caixa.x + l.caixa.w, l.caixa.y + l.caixa.h);
@@ -340,10 +366,11 @@ export function criarCena(op: OpcoesDaCena): Cena {
             reaplicarSubmersos(mapa);
           }
         };
-        if (incrementalNoProjetor) {
+        if (incremental) {
           paraRefinar.push(l);
           if (naTela) {
             const chavePrevia = chaveDoTerreno(l.entrada, resPrevia, estilo);
+            if (alvo.chave !== chavePrevia) terrenosAguardandoPrevia.add(chavePrevia);
             pintar(alvo, chavePrevia, { tipo: 'terreno', entrada: l.entrada, res: resPrevia, estilo, baseTexturas, semCache: true }, aplicarLadrilho, 0, undefined, false, 'terreno', { caixa: [l.caixa.x, l.caixa.y, l.caixa.x + l.caixa.w, l.caixa.y + l.caixa.h], prios: [0, 3] });
           }
           continue;
@@ -351,8 +378,10 @@ export function criarCena(op: OpcoesDaCena): Cena {
         const previa = naTela && estilo === 'illustrated' && (!alvo.sprite || modoDoProjetor)
           ? { chave: chaveDoTerreno(l.entrada, resPrevia, estilo), pedido: { tipo: 'terreno' as const, entrada: l.entrada, res: resPrevia, estilo, baseTexturas, ...(terrenoEfemero ? { semCache: true } : {}) } }
           : undefined;
+        if (naTela && alvo.chave !== chave) terrenosAguardandoPrevia.add(chave);
         pintar(alvo, chave, { tipo: 'terreno', entrada: l.entrada, res, estilo, baseTexturas, ...(terrenoEfemero ? { semCache: true } : {}) }, aplicarLadrilho, naTela ? 1 : 4, previa, modoDoProjetor, 'terreno', { caixa: [l.caixa.x, l.caixa.y, l.caixa.x + l.caixa.w, l.caixa.y + l.caixa.h], prios: [1, 4] });
       }
+      if (previaTerrenoAguardando && terrenosAguardandoPrevia.size === 0) limparPreviaTerreno();
       if (paraRefinar.length > 0) {
         terrenoRefinoTimer = setTimeout(() => {
           terrenoRefinoTimer = null;
@@ -365,7 +394,7 @@ export function criarCena(op: OpcoesDaCena): Cena {
             if (alvo.chave === chave) continue;
             const naTela = visivel(l.caixa.x, l.caixa.y, l.caixa.x + l.caixa.w, l.caixa.y + l.caixa.h);
             const caixa = l.caixa;
-            pintar(alvo, chave, { tipo: 'terreno', entrada: l.entrada, res, estilo, baseTexturas, semCache: true }, (s, r) => {
+            pintar(alvo, chave, { tipo: 'terreno', entrada: l.entrada, res, estilo, baseTexturas, ...(terrenoEfemero ? { semCache: true } : {}) }, (s, r) => {
               s.position.set(r.origem[0], r.origem[1]);
               s.scale.set(1 / r.res);
               cenaDeAltura.sincronizarLadrilhoTerreno(k, alvo.texAltura, r.origem, r.res);
@@ -382,9 +411,7 @@ export function criarCena(op: OpcoesDaCena): Cena {
       op.baker.coletar(chavesEmUso());
     };
 
-    // Na abertura do mapa e no projetor: assa de imediato; só no editor, durante pinceladas, espera 140 ms.
-    if (terrenos.size === 0 || modoDoProjetor) pedirLadrilhos();
-    else terrenoTimer = setTimeout(pedirLadrilhos, 140);
+    pedirLadrilhos();
   }
 
   // ---------- Escarpas avulsas ----------
@@ -1027,13 +1054,40 @@ export function criarCena(op: OpcoesDaCena): Cena {
 
   return {
     raiz,
-    get pintando() { return pintandoAgora + op.baker.pendentes; },
-    sincronizar(m, mud, comPop, visaoDoClima, contextoAndar) {
+    get pintando() { return pintandoAgora + op.baker.pendentes + (terrenoTimer ? 1 : 0) + (terrenoRefinoTimer ? 1 : 0); },
+    pintarPreviaTerreno(pontos, raio, cor, alpha) {
+      if (!pontos.length) return;
+      previaTerrenoAguardando = false;
+      previaTerrenoG.alpha = alpha;
+      if (pontos.length === 1) {
+        const [x, y] = pontos[0]!;
+        previaTerrenoG.circle(x, y, raio).fill({ color: cor, alpha: 1 });
+      } else {
+        previaTerrenoG.moveTo(pontos[0]![0], pontos[0]![1]);
+        for (let k = 1; k < pontos.length; k++) previaTerrenoG.lineTo(pontos[k]![0], pontos[k]![1]);
+        previaTerrenoG.stroke({ width: raio * 2, color: cor, alpha: 1, cap: 'round', join: 'round' });
+      }
+      op.aoPintar?.();
+    },
+    finalizarPreviaTerreno() {
+      if (terrenosAguardandoPrevia.size === 0) limparPreviaTerreno();
+      else previaTerrenoAguardando = true;
+    },
+    limparPreviaTerreno,
+    sincronizar(m, mud, comPop, visaoDoClima, contextoAndar, opcoes) {
       mapa = m;
       ultimoContextoAndar = contextoAndar ?? null;
+      const adiarTerreno = opcoes?.adiarTerreno === true;
       const tudo = !mud || mud.completo, campos = (...c: string[]) => tudo || c.some(x => mud!.campos.includes(x)), colecao = (c: string) => tudo || !!(mud!.colecoes as Record<string, unknown>)[c];
-      const refazerPorRelevo = !!m.terrain.relief && campos('climate', 'terrain');
-      if (campos('terrain', 'bounds', 'grid', 'backdrop', 'style') || (m.style.settle !== false && (colecao('rooms') || colecao('walls') || colecao('openings'))) || refazerPorRelevo) sincronizarTerreno(m);
+      if (adiarTerreno) {
+        if (terrenoTimer) { clearTimeout(terrenoTimer); terrenoTimer = null; }
+        if (terrenoRefinoTimer) { clearTimeout(terrenoRefinoTimer); terrenoRefinoTimer = null; }
+      }
+      const tinhaRelevo = !!ultimoRelevo;
+      const relevoMudou = tudo || m.terrain.relief !== ultimoRelevo;
+      if (!adiarTerreno) ultimoRelevo = m.terrain.relief;
+      const refazerPorRelevo = !adiarTerreno && ((!!m.terrain.relief && campos('climate')) || (relevoMudou && (!!m.terrain.relief || tinhaRelevo)));
+      if (!adiarTerreno && (campos('terrain', 'bounds', 'grid', 'backdrop', 'style') || (m.style.settle !== false && (colecao('rooms') || colecao('walls') || colecao('openings'))) || refazerPorRelevo)) sincronizarTerreno(m);
       if (tudo || colecao('walls') || campos('style')) sincronizarEscarpas(m);
       if (tudo || colecao('rooms') || colecao('walls') || colecao('openings') || colecao('props') || campos('style', 'grid') || refazerPorRelevo) sincronizarComodos(m);
       if (tudo || colecao('rooms') || colecao('walls') || colecao('openings') || colecao('props') || campos('grid', 'session', 'style')) desenharParedes(m);
@@ -1041,9 +1095,10 @@ export function criarCena(op: OpcoesDaCena): Cena {
       if (tudo || colecao('rooms') || campos('levels', 'bounds', 'grid')) desenharOverlaysDeAndar(m, contextoAndar);
       if (tudo || colecao('props') || campos('style') || refazerPorRelevo) sincronizarObjetos(m, (tudo || campos('style') || refazerPorRelevo) ? null : mud!.colecoes.props ?? null, comPop);
       if (tudo || colecao('props') || campos('style', 'grid')) cachoeiras.sincronizar(m);
-      if (tudo || colecao('props') || colecao('walls') || campos('climate', 'terrain', 'bounds', 'style')) sombras.atualizar(m, objetos, pixelRes0(m));
+      if (!adiarTerreno && (tudo || colecao('props') || colecao('walls') || campos('climate', 'terrain', 'bounds', 'style'))) sombras.atualizar(m, objetos, pixelRes0(m));
       if (tudo || colecao('props') || colecao('openings') || colecao('walls')) desenharMarcas(m);
-      agua.sincronizar(m); if (tudo || colecao('props') || campos('style')) agua.objetos(m);
+      if (!adiarTerreno) agua.sincronizar(m);
+      if (tudo || colecao('props') || campos('style')) agua.objetos(m);
       presenca.sincronizar(m, mud); nevoa.sincronizar(m, mud); telhados.sincronizar(m, mud);
       const v = visaoDoClima ?? m;
       ehPixel = m.style.renderer === 'pixel';

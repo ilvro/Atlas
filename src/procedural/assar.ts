@@ -499,15 +499,29 @@ export function assarTerreno(e: EntradaDeTerreno, res: number, estilo: EstiloDeR
     const box = op?.semCaixa ? { x0: 0, y0: 0, cw: W, ch: Hh } : caixaDaCamada(camada.celulas, e.resolucao, res, W, Hh, margemM, janela);
     if (!box) return;
     const { x0, y0, cw, ch } = box;
-    const dx = x0 - rx0, dy = y0 - ry0;
     const fonte = mascaraSuavizada(camada.celulas, e.resolucao, W, Hh, res, box);
+    // Camadas comuns (não água nem maciço): a máscara desfocada precisa da margem, mas o ruído e o material só entram na área visível do ladrilho (+ margem do passa-alta se a altura vier da luminância).
+    let tx0 = x0, ty0 = y0, tcw = cw, tch = ch;
+    if (!agua && !macico && e.recorte) {
+      const pad = pixel ? 1 : actx && !temAlturaPropria(material, res) ? Math.max(1, Math.round(RAIO_PASSA_ALTA * res)) : 0;
+      tx0 = Math.max(x0, rx0 - pad);
+      ty0 = Math.max(y0, ry0 - pad);
+      const tx1 = Math.min(x0 + cw, rx1 + pad);
+      const ty1 = Math.min(y0 + ch, ry1 + pad);
+      if (tx1 <= tx0 || ty1 <= ty0) return;
+      tcw = tx1 - tx0;
+      tch = ty1 - ty0;
+    }
+    const ox = tx0 - x0, oy = ty0 - y0;
+    const dx = tx0 - rx0, dy = ty0 - ry0;
     const ruido = valueNoise2D(1000 + idx * 17);
-    const corpo = new ImageData(cw, ch), aro = new ImageData(cw, ch), binaria = new Uint8Array(pixel || macico || agua ? cw * ch : 0), cobertura = new Uint8Array((macico || agua) && !pixel ? cw * ch : 0), ruidoFino = valueNoise2D(3000 + idx * 31);
-    for (let ly = 0, px = 0, k = 0; ly < ch; ly++) {
-      const my = (y0 + ly) / res;
-      for (let lx = 0; lx < cw; lx++, px++, k += 4) {
-        const b = fonte[k + 3]! / 255; if (b < 0.02) continue;
-        const mx = (x0 + lx) / res;
+    const corpo = new ImageData(tcw, tch), aro = new ImageData(tcw, tch), binaria = new Uint8Array(pixel || macico || agua ? tcw * tch : 0), cobertura = new Uint8Array((macico || agua) && !pixel ? tcw * tch : 0), ruidoFino = valueNoise2D(3000 + idx * 31);
+    for (let ly = 0, px = 0, k = 0; ly < tch; ly++) {
+      const my = (ty0 + ly) / res;
+      const fRow = (oy + ly) * cw + ox;
+      for (let lx = 0; lx < tcw; lx++, px++, k += 4) {
+        const b = fonte[(fRow + lx) * 4 + 3]! / 255; if (b < 0.02) continue;
+        const mx = (tx0 + lx) / res;
         let v = b + (fbm(ruido, mx * 1.3, my * 1.3, 3) - 0.5) * 0.5;
         // Franja: manchas miúdas (30 a 60 cm) do vizinho entrando na camada e da camada saindo para o vizinho.
         if (franja > 0 && !pixel) v += (fbm(ruidoFino, mx * 2.6 + 31, my * 2.6, 3) - 0.5) * 0.9 * franja;
@@ -572,35 +586,35 @@ export function assarTerreno(e: EntradaDeTerreno, res: number, estilo: EstiloDeR
     if (pixel) {
       // Borda em degraus de pixel: a camada é tudo ou nada, e o aro escuro é a vizinhança de 1 pixel dela.
       for (let px = 0; px < binaria.length; px++) {
-        const x = px % cw, y = (px - x) / cw, dentro = binaria[px]!;
+        const x = px % tcw, y = (px - x) / tcw, dentro = binaria[px]!;
         corpo.data[px * 4 + 3] = dentro ? 255 : 0;
-        aro.data[px * 4 + 3] = dentro || (x > 0 && binaria[px - 1]) || (x < cw - 1 && binaria[px + 1]) || (y > 0 && binaria[px - cw]) || (y < ch - 1 && binaria[px + cw]) ? 255 : 0;
+        aro.data[px * 4 + 3] = dentro || (x > 0 && binaria[px - 1]) || (x < tcw - 1 && binaria[px + 1]) || (y > 0 && binaria[px - tcw]) || (y < tch - 1 && binaria[px + tcw]) ? 255 : 0;
       }
     }
     const comAlfa = (dados: ImageData, cor: string | null) => {
-      const t = criarTela(cw, ch), c = contextoDe(t); c.putImageData(dados, 0, 0);
-      if (cor) { c.globalCompositeOperation = 'source-in'; c.fillStyle = cor; c.fillRect(0, 0, cw, ch); }
+      const t = criarTela(tcw, tch), c = contextoDe(t); c.putImageData(dados, 0, 0);
+      if (cor) { c.globalCompositeOperation = 'source-in'; c.fillStyle = cor; c.fillRect(0, 0, tcw, tch); }
       return t;
     };
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = pixel ? 1 : 0.5; ctx.drawImage(comAlfa(aro, material.escuro) as CanvasImageSource, dx, dy); ctx.globalAlpha = 1;
-    const pintada = criarTela(cw, ch), pc = contextoDe(pintada, { willReadFrequently: !pixel });
+    const pintada = criarTela(tcw, tch), pc = contextoDe(pintada, { willReadFrequently: !pixel });
     const dir = material.padrao === 'sulcos' || material.padrao === 'dunas-areia' ? (camada.dir ?? orientacaoDominante(camada.celulas)) : 0;
-    const caixaM = { x: x0 / res, y: y0 / res, w: cw / res, h: ch / res };
+    const caixaM = { x: tx0 / res, y: ty0 / res, w: tcw / res, h: tch / res };
     const areaMaterial = pixel || padraoDependeDaArea(material.padrao) ? { x: 0, y: 0, w: e.largura, h: e.altura } : caixaM;
-    pc.setTransform(res, 0, 0, res, -x0, -y0); estilo.pintarMaterial(pc, camada.material, areaMaterial, 11 + idx * 5, { res, dir });
+    pc.setTransform(res, 0, 0, res, -tx0, -ty0); estilo.pintarMaterial(pc, camada.material, areaMaterial, 11 + idx * 5, { res, dir });
     const mascCorpo = comAlfa(corpo, null);
     if (actx) {
-      const altTela = criarTela(cw, ch), atc = contextoDe(altTela);
+      const altTela = criarTela(tcw, tch), atc = contextoDe(altTela);
       if (temAlturaPropria(material, res)) {
-        atc.setTransform(res, 0, 0, res, -x0, -y0);
+        atc.setTransform(res, 0, 0, res, -tx0, -ty0);
         pintarAlturaDoMaterial(atc, camada.material, areaMaterial, 11 + idx * 5, { res, dir });
         atc.setTransform(1, 0, 0, 1, 0, 0);
       } else {
         pc.setTransform(1, 0, 0, 1, 0, 0);
-        const corImg = pc.getImageData(0, 0, cw, ch);
-        const altImg = atc.createImageData(cw, ch);
-        altImg.data.set(alturaPorLuminancia(corImg.data, cw, ch, res));
+        const corImg = pc.getImageData(0, 0, tcw, tch);
+        const altImg = atc.createImageData(tcw, tch);
+        altImg.data.set(alturaPorLuminancia(corImg.data, tcw, tch, res));
         atc.putImageData(altImg, 0, 0);
       }
       atc.globalCompositeOperation = 'destination-in';
