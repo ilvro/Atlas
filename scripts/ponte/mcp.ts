@@ -15,6 +15,7 @@ import { registrarUso, lerUso, gravarUso, CAMINHO_USO_PADRAO } from './uso.ts';
 import { ehSempre, ehDestrutiva, indiceSobDemanda, sugerirNomes } from './niveis.ts';
 import { listarImagens, lerImagem, reescreverImagensDoQuadro, LADO_MAX_MINIATURA } from './arquivos.ts';
 import { lerPreset, adicionarAoPreset, abrirPresetNaJukebox } from './presets.ts';
+import { consultarOrdem2 } from './ordem2.ts';
 
 export const ATRASOS_MS = [1000, 2000, 5000, 10000];
 export const PRAZO_DA_CHAMADA_MS = 50_000;
@@ -175,6 +176,7 @@ export function ehLeitura(nome: string): boolean {
     nome === 'plataforma_ferramentas' ||
     nome === 'mesa_campanha_atual' ||
     nome === 'atlas_catalogo' ||
+    nome === 'ordem2_consultar' ||
     nome.startsWith('campanha_') ||
     nome.endsWith('_ler') ||
     nome.endsWith('_listar') ||
@@ -284,7 +286,7 @@ export function conectarNaPonte(op: PontaOpcoes): Ponta {
         // Ferramenta removida do código: sai do cache quando o app dela se registra sem ela.
         const appsAtivos = new Set(m.lista.map(f => f.app));
         for (const [nome, f] of catalogo) {
-          if (nome === 'jukebox_preset_ler' || nome === 'jukebox_preset_adicionar' || nome === 'jukebox_preset_abrir' || nome === 'atelie_imagem_definir' || nome === 'arquivo_imagens') continue;
+          if (nome === 'jukebox_preset_ler' || nome === 'jukebox_preset_adicionar' || nome === 'jukebox_preset_abrir' || nome === 'atelie_imagem_definir' || nome === 'arquivo_imagens' || nome === 'ordem2_consultar') continue;
           if (appsAtivos.has(f.app) && !m.lista.some(nova => nova.nome === nome)) {
             catalogo.delete(nome);
           }
@@ -805,6 +807,14 @@ export async function chamarFerramenta(ponta: Ponta, nome: string, args: Record<
       if (!pasta) throw new Error('Parâmetro "pasta" é obrigatório');
       const resultado = lerPreset(pasta);
       return { content: [{ type: 'text' as const, text: JSON.stringify(resultado, null, 2) }] };
+    } catch (err) {
+      return { isError: true, content: [{ type: 'text' as const, text: (err as Error).message }] };
+    }
+  }
+
+  if (nome === 'ordem2_consultar') {
+    try {
+      return await consultarOrdem2(args);
     } catch (err) {
       return { isError: true, content: [{ type: 'text' as const, text: (err as Error).message }] };
     }

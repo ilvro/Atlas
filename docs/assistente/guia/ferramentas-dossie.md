@@ -88,3 +88,15 @@ Parâmetros:
 
 - `busca`: Parte do nome, sem diferenciar maiúsculas e acentos.
 
+## ordem2_consultar
+
+Consulta sob demanda o sistema de RPG **Ordem 2** (Playtest Beta + Homebrews da Vulcan + mecânicas da mesa + catálogos ao vivo do Dossiê), sem precisar de aba aberta.
+
+Uso eficiente em tokens:
+
+- Sem argumentos (`{}`): devolve o índice compacto de tópicos de regras e catálogos.
+- `topico`: devolve só o(s) tópico(s) pedido(s) (até 3 por vez: `testes`, `criacao`, `investigacao`, `combate`, `dano-lesoes-traumas`, `pavor-relacoes`, `esconderijo`, `perseguicao`, `ameacas` — além de qualquer novo `.md` em `docs/assistente/sistemas/ordem2/`).
+- `catalogo`: lista itens do catálogo do Dossiê em modo compacto (`pericias`, `perfis`, `vocacoes`, `habilidades`, `armas`, `armas_propriedades`, `protecoes`, `equipamentos`, `relacoes`, `ameacas_habilidades`, `ameacas_presets`, `ameacas_condicoes`). Combine com `busca` ou `detalhe: true` para texto completo.
+- `busca` (sozinha): procura em todas as regras e catálogos de uma vez (sem acentos/maiúsculas).
+
+

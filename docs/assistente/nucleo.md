@@ -27,6 +27,7 @@ Antes de compor um mapa, criar um momento, planejar uma sessão ou criar documen
 - `oficio-de-documentos`: como fazer documentos (pistas) específicos e variados no Ateliê. **Leia antes de criar documentos.**
 - `documentos-fichas-trilha`: ferramentas do Ateliê, Dossiê e Jukebox.
 - `pedido-curto`: ritmo de um pedido curto, em blocos.
+- **Sistema Ordem 2** (regras, homebrews, cenas, fichas, ameaças): carregue `ordem2_consultar` via `plataforma_ferramentas` sob demanda — não invente regras nem números.
 
 ## Ferramentas sob demanda
 
