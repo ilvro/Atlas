@@ -2,7 +2,7 @@
 
 # Ler os quadros da Mesa
 
-Os quadros do mestre são enormes (dezenas de milhares de tokens). Nunca leia tudo: leia em camadas, do barato ao caro, e pare quando já souber o bastante. As ferramentas `quadros_listar`, `quadro_mapa`, `quadro_secao`, `quadro_buscar`, `quadro_imagem`, `quadro_estilo` e `quadro_ver_regiao` (leitura), `quadro_resumir` e `quadro_descrever_imagem` (notas sobre o quadro), `quadro_inserir` e `quadro_propor` (itens novos, para revisão) são sob demanda: carregue-as com `plataforma_ferramentas`. Só `quadro_inserir` e `quadro_propor` acrescentam itens ao quadro, sempre marcados para revisão.
+Os quadros do mestre são enormes (dezenas de milhares de tokens). Nunca leia tudo: leia em camadas, do barato ao caro, e pare quando já souber o bastante. As ferramentas `quadros_listar`, `quadro_mapa`, `quadro_secao`, `quadro_buscar`, `quadro_imagem`, `quadro_estilo` e `quadro_ver_regiao` (leitura), `quadro_resumir` e `quadro_descrever_imagem` (notas sobre o quadro), `quadro_inserir` e `quadro_propor` (itens novos, para revisão), e `quadro_editar` e `quadro_remover` (destrutivas: alteram ou apagam itens existentes, via `plataforma_executar_destrutiva`) são sob demanda: carregue-as com `plataforma_ferramentas`.
 
 ## A ordem
 
@@ -101,6 +101,14 @@ Quando o mestre pedir **ideias soltas** para avaliar ("me dê ganchos para…", 
 
 Tudo entra marcado para revisão, no grupo "Do assistente" da fila: o mestre aceita, edita ou descarta. No quadro aberto, um Ctrl+Z desfaz a proposta inteira; num quadro fechado, ela é gravada direto e se desfaz pela fila ("Descartar todas"). Prefira uma proposta por pedido, com notas curtas, a várias molduras soltas.
 
+## Editar e remover itens
+
+Quando o mestre pedir para corrigir, mover, redimensionar ou apagar itens do quadro (ou para ajustar algo que você mesmo acabou de inserir):
+
+- **`quadro_editar(quadro, itens)`** (destrutiva, via `plataforma_executar_destrutiva`): altera até 40 itens num único passo (`texto`, `paragrafos` com `papel`/`como`, título de moldura, rótulo de seta/ref, legenda de imagem, `tipo`, `so_mestre`, `travado`, `x`/`y` ou `dx`/`dy`, `largura`/`altura`). Itens travados são recusados a menos que `travado: false` seja passado explicitamente.
+- **`quadro_remover(quadro, itens, incluir_conteudo?)`** (destrutiva, via `plataforma_executar_destrutiva`): remove até 60 itens pelos `#ids` curtos. Recusa itens travados. Para molduras, `incluir_conteudo: false` (padrão) apaga só a moldura e solta os filhos; `incluir_conteudo: true` apaga a moldura e tudo dentro dela.
+- No quadro aberto, um `Ctrl+Z` desfaz a edição ou remoção inteira.
+
 ## Respeito ao que é do mestre
 
-O quadro é material do mestre: leia, resuma e comente, mas não o reescreva. Itens novos vão por `quadro_inserir` (no estilo dele) ou `quadro_propor` (ideias numa moldura própria), sempre pela fila de revisão; nada fica no material dele sem aceite.
+O quadro é material do mestre: não edite nem apague itens criados por ele sem pedido explícito. Itens novos vão por `quadro_inserir` (no estilo dele) ou `quadro_propor` (ideias numa moldura própria), sempre pela fila de revisão; use `quadro_editar` e `quadro_remover` quando o mestre pedir ou para corrigir o que você mesmo inseriu.

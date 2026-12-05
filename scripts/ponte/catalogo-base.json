@@ -5746,6 +5746,149 @@
     }
   },
   {
+    "nome": "quadro_editar",
+    "descricao": "Edita até 40 itens existentes do quadro num único passo (texto, parágrafos com papel/como, título de moldura, rótulo de seta/ref, legenda de imagem, tipo semântico, visibilidade só-mestre, trava, posição x/y ou dx/dy e largura/altura). Recusa itens travados a menos que travado: false seja passado. No quadro aberto, um Ctrl+Z desfaz tudo.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "quadro": {
+          "type": "string",
+          "description": "Nome ou id do quadro."
+        },
+        "itens": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "description": "Lista de edições (até 40 itens por chamada).",
+          "items": {
+            "type": "object",
+            "properties": {
+              "item": {
+                "type": "string",
+                "description": "O #id curto (ou id completo) do item a editar."
+              },
+              "texto": {
+                "type": "string",
+                "description": "Novo texto (moldura: título; seta/ref: rótulo; imagem: legenda)."
+              },
+              "paragrafos": {
+                "type": "array",
+                "description": "Parágrafos ricos (só texto/forma): texto ou trechos, com papel ou como.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "texto": {
+                      "type": "string"
+                    },
+                    "papel": {
+                      "type": "string"
+                    },
+                    "como": {
+                      "type": "string"
+                    },
+                    "trechos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "texto": {
+                            "type": "string"
+                          },
+                          "papel": {
+                            "type": "string"
+                          },
+                          "como": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "papel": {
+                "type": "string",
+                "description": "Papel da legenda (quadro_estilo) para texto ou parágrafos."
+              },
+              "tipo": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "leitura",
+                  "teste",
+                  "segredo",
+                  "loot",
+                  "evento",
+                  "fala",
+                  "tarefa",
+                  "rever",
+                  "titulo",
+                  null
+                ],
+                "description": "Tipo semântico (só texto/forma); null remove."
+              },
+              "so_mestre": {
+                "type": "boolean",
+                "description": "Visível só para o mestre."
+              },
+              "travado": {
+                "type": "boolean",
+                "description": "Trava/destrava o item (passe false para editar travado)."
+              },
+              "x": {
+                "type": "number",
+                "description": "Nova coordenada X absoluta em px (exclusivo com dx)."
+              },
+              "y": {
+                "type": "number",
+                "description": "Nova coordenada Y absoluta em px (exclusivo com dy)."
+              },
+              "dx": {
+                "type": "number",
+                "description": "Deslocamento relativo em X (px, exclusivo com x)."
+              },
+              "dy": {
+                "type": "number",
+                "description": "Deslocamento relativo em Y (px, exclusivo com y)."
+              },
+              "largura": {
+                "type": "number",
+                "minimum": 20,
+                "description": "Nova largura em px (imagem escala altura proporcionalmente)."
+              },
+              "altura": {
+                "type": "number",
+                "minimum": 20,
+                "description": "Nova altura em px."
+              }
+            },
+            "required": [
+              "item"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "quadro",
+        "itens"
+      ],
+      "additionalProperties": false
+    },
+    "app": "mesa",
+    "anotacoes": {
+      "destrutiva": true,
+      "idempotente": true
+    }
+  },
+  {
     "nome": "quadro_estilo",
     "descricao": "Como o mestre escreve numa seção: estilos de título e corpo, destaques por cor, fluxo (coluna, grade), lado das imagens, uso de tipos; cada um com um #id de exemplo. Chame antes de montar ou continuar material no quadro. Sem secao, usa a do mestre com mais texto.",
     "esquema": {
@@ -6105,6 +6248,42 @@
     "app": "mesa",
     "anotacoes": {
       "destrutiva": false,
+      "idempotente": false
+    }
+  },
+  {
+    "nome": "quadro_remover",
+    "descricao": "Remove até 60 itens existentes do quadro pelos #ids curtos (de quadro_secao ou quadro_buscar). Recusa itens travados. Para molduras, incluir_conteudo: false (padrão) apaga só a moldura e solta os filhos; incluir_conteudo: true apaga a moldura e tudo dentro dela. No quadro aberto, um Ctrl+Z desfaz tudo.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "quadro": {
+          "type": "string",
+          "description": "Nome ou id do quadro."
+        },
+        "itens": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 60,
+          "items": {
+            "type": "string"
+          },
+          "description": "Lista de #ids curtos (ou ids completos) dos itens a remover."
+        },
+        "incluir_conteudo": {
+          "type": "boolean",
+          "description": "Se true, remover moldura leva os filhos juntos. Padrão: false."
+        }
+      },
+      "required": [
+        "quadro",
+        "itens"
+      ],
+      "additionalProperties": false
+    },
+    "app": "mesa",
+    "anotacoes": {
+      "destrutiva": true,
       "idempotente": false
     }
   },
