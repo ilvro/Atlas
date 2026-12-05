@@ -4390,18 +4390,47 @@
   },
   {
     "nome": "dossie_ameaca_criar",
-    "descricao": "Cria ameaça com os números do VD; \"numeros\" substitui PV, defesa, salvaguardas etc. (outros sistemas). Devolve o id. Detalhes: plataforma_guia ferramentas-dossie.",
+    "descricao": "Cria ameaça em \"original\" (VD) ou \"ordem2\" (nível 1..10, preset, ataques, habilidades, pasta). Detalhes: plataforma_guia ferramentas-dossie.",
     "esquema": {
       "type": "object",
       "properties": {
         "nome": {
           "type": "string"
         },
+        "sistema": {
+          "type": "string",
+          "enum": [
+            "original",
+            "ordem2"
+          ],
+          "description": "Padrão \"original\"."
+        },
+        "pasta": {
+          "type": "string",
+          "description": "Pasta destino (id ou nome, de dossie_pastas_listar)."
+        },
         "vd": {
           "type": "integer",
           "minimum": 10,
           "maximum": 400,
-          "description": "Valor de Desafio."
+          "description": "Só \"original\": Valor de Desafio."
+        },
+        "nivel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Só \"ordem2\": nível (1 a 10)."
+        },
+        "elemento": {
+          "type": "string",
+          "enum": [
+            "sangue",
+            "morte",
+            "energia",
+            "conhecimento",
+            "medo"
+          ],
+          "description": "Só \"ordem2\": elemento principal."
         },
         "elementos": {
           "type": "array",
@@ -4415,7 +4444,7 @@
               "medo"
             ]
           },
-          "description": "Obrigatório se paranormal."
+          "description": "Elementos (obrigatório em paranormal original)."
         },
         "categoria": {
           "type": "string",
@@ -4427,7 +4456,7 @@
         },
         "tipo": {
           "type": "string",
-          "description": "Tipos por categoria: ver guia."
+          "description": "Só \"original\": ver guia."
         },
         "tamanho": {
           "type": "string",
@@ -4439,16 +4468,19 @@
             "Enorme",
             "Colossal"
           ],
-          "description": "Padrão Médio."
+          "description": "Só \"original\": padrão Médio."
         },
         "preset": {
           "type": "string",
           "enum": [
             "equilibrada",
             "editora",
-            "leve"
+            "leve",
+            "afogado",
+            "cria-da-floresta",
+            "aughisk"
           ],
-          "description": "Dureza dos números."
+          "description": "Preset: original ou ordem2 (afogado..aughisk)."
         },
         "arquetipo": {
           "type": "string",
@@ -4458,206 +4490,113 @@
             "mental",
             "boss"
           ],
-          "description": "Opcional, como no wizard."
+          "description": "Só \"original\", como no wizard."
         },
         "subtitulo": {
           "type": "string"
         },
         "descricao": {
           "type": "string",
-          "description": "Notas do mestre."
+          "description": "Notas (\"original\") ou descrição física (\"ordem2\")."
+        },
+        "estrategia": {
+          "type": "string",
+          "description": "Só \"ordem2\": estratégia de combate."
+        },
+        "pv": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99999,
+          "description": "Só \"ordem2\": PV máximos e atuais."
+        },
+        "rd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Só \"ordem2\": Redução de Dano."
+        },
+        "atributos": {
+          "type": "object",
+          "description": "Só \"ordem2\": { Físico, Mente, Emoção } (4..20).",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "pericias": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Só \"ordem2\": [{ nome, dado }]."
+        },
+        "ataques": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Só \"ordem2\": ataques customizados (ver guia)."
+        },
+        "habilidades": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Só \"ordem2\": habilidades customizadas (ver guia)."
+        },
+        "imunidades": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Só \"ordem2\": imunidades."
+        },
+        "presenca": {
+          "type": "object",
+          "description": "Só \"ordem2\": { ativa, titulo?, dt?, dano?, imuneNex? }."
+        },
+        "enigma": {
+          "type": "object",
+          "description": "Só \"ordem2\": { ativo, texto?, resolvido?, zeraRdAoResolver? }."
+        },
+        "investigacao": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Só \"ordem2\": [{ pericia, dt, info }]."
+        },
+        "layout": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ],
+          "description": "Só \"ordem2\": colunas do statblock (1 ou 2)."
         },
         "numeros": {
           "type": "object",
-          "description": "Números diretos; substituem os do VD (ex.: OP2). Omitidos seguem o VD.",
-          "properties": {
-            "pv": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 99999
-            },
-            "defesa": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 200
-            },
-            "fortitude": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 200,
-              "description": "Bônus."
-            },
-            "reflexos": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 200,
-              "description": "Bônus."
-            },
-            "vontade": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 200,
-              "description": "Bônus."
-            },
-            "deslocamento": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 300,
-              "description": "Metros."
-            },
-            "dtPresenca": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 100
-            },
-            "atributos": {
-              "type": "object",
-              "description": "for, agi, int, pre, vig (0 a 20).",
-              "additionalProperties": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 20
-              }
-            },
-            "pericias": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "nome": {
-                    "type": "string"
-                  },
-                  "dados": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 20
-                  },
-                  "bonus": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 200
-                  }
-                },
-                "required": [
-                  "nome"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "resistencias": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "tipo": {
-                    "type": "string"
-                  },
-                  "valor": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 999
-                  }
-                },
-                "required": [
-                  "tipo",
-                  "valor"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "vulnerabilidades": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "imunidades": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "additionalProperties": false
+          "description": "Só \"original\": números diretos por cima do VD (ver guia)."
         },
         "acoes": {
           "type": "array",
-          "description": "Substitui a ação padrão.",
           "items": {
-            "type": "object",
-            "properties": {
-              "nome": {
-                "type": "string"
-              },
-              "tipoAcao": {
-                "type": "string",
-                "enum": [
-                  "padrao",
-                  "movimento",
-                  "completa",
-                  "reacao",
-                  "livre",
-                  "passiva"
-                ],
-                "description": "Padrão: padrao."
-              },
-              "texto": {
-                "type": "string"
-              },
-              "dano": {
-                "type": "string",
-                "description": "Ex.: \"2d8+6\"."
-              },
-              "tipoDano": {
-                "type": "string",
-                "enum": [
-                  "Balístico",
-                  "Corte",
-                  "Impacto",
-                  "Perfuração",
-                  "Fogo",
-                  "Frio",
-                  "Eletricidade",
-                  "Químico",
-                  "Mental",
-                  "Medo",
-                  "Morte",
-                  "Sangue",
-                  "Energia",
-                  "Conhecimento"
-                ],
-                "description": "Padrão: Impacto."
-              },
-              "alcance": {
-                "type": "string",
-                "enum": [
-                  "corpo",
-                  "curto",
-                  "medio",
-                  "longo",
-                  "extremo"
-                ],
-                "description": "Padrão: corpo."
-              }
-            },
-            "required": [
-              "nome"
-            ],
-            "additionalProperties": false
-          }
+            "type": "object"
+          },
+          "description": "Só \"original\": substitui a ação padrão (ver guia)."
         }
       },
-      "required": [
-        "nome",
-        "vd"
-      ],
+      "required": [],
       "additionalProperties": false
     },
-    "app": "ficha"
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": false,
+      "idempotente": false
+    }
   },
   {
     "nome": "dossie_ficha_criar",
-    "descricao": "Cria uma ficha de personagem mínima e a abre na tela. Devolve o id. Ameaças: dossie_ameaca_criar. Detalhes: plataforma_guia ferramentas-dossie.",
+    "descricao": "Cria uma ficha de personagem e a abre na tela (pode escolher pasta). Ameaças: dossie_ameaca_criar. Detalhes: plataforma_guia ferramentas-dossie.",
     "esquema": {
       "type": "object",
       "properties": {
@@ -4670,6 +4609,14 @@
             "ordem2",
             "original"
           ]
+        },
+        "pasta": {
+          "type": "string",
+          "description": "Pasta destino (id ou nome, de dossie_pastas_listar)."
+        },
+        "favorita": {
+          "type": "boolean",
+          "description": "Marca como favorita."
         },
         "classe": {
           "type": "string",
@@ -4686,6 +4633,45 @@
           "minimum": 0,
           "maximum": 99,
           "description": "Só \"original\"."
+        },
+        "perfil": {
+          "type": "string",
+          "enum": [
+            "Executor",
+            "Analista",
+            "Vigilante"
+          ],
+          "description": "Só \"ordem2\"."
+        },
+        "vocacao": {
+          "type": "string",
+          "description": "Só \"ordem2\" (nome, id ou texto livre)."
+        },
+        "nivel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Só \"ordem2\" (1 a 10)."
+        },
+        "ambientacao": {
+          "type": "string",
+          "enum": [
+            "moderno",
+            "vigilia"
+          ],
+          "description": "Só \"ordem2\" (moderno ou vigilia)."
+        },
+        "pv": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999,
+          "description": "Só \"ordem2\" (opcional)."
+        },
+        "pd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Só \"ordem2\" (opcional)."
         },
         "atributos": {
           "type": "object",
@@ -4705,11 +4691,15 @@
       ],
       "additionalProperties": false
     },
-    "app": "ficha"
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": false,
+      "idempotente": false
+    }
   },
   {
     "nome": "dossie_ficha_editar",
-    "descricao": "Edita campos simples de uma ficha (texto e números). Detalhes: plataforma_guia ferramentas-dossie.",
+    "descricao": "Edita campos, listas (perícias, ataques, habilidades, cards) e pasta de uma ficha. Detalhes: plataforma_guia ferramentas-dossie.",
     "esquema": {
       "type": "object",
       "properties": {
@@ -4719,6 +4709,10 @@
         "nome": {
           "type": "string",
           "description": "Atalho para campos.nome."
+        },
+        "pasta": {
+          "type": "string",
+          "description": "Move a ficha para outra pasta (id ou nome)."
         },
         "campos": {
           "type": "object",
@@ -4740,14 +4734,36 @@
             "resistencias": {},
             "vulnerabilidades": {},
             "imunidades": {},
+            "elementos": {},
+            "acoes": {},
             "tipo": {},
             "tamanho": {},
             "notas": {},
+            "favorita": {},
+            "nivel": {},
+            "rd": {},
+            "descricao": {},
+            "estrategia": {},
+            "layout": {},
+            "ataques": {},
+            "habilidades": {},
+            "presenca": {},
+            "enigma": {},
+            "investigacao": {},
+            "enigmaResolvido": {},
             "ocupacao": {},
             "historia": {},
+            "perfil": {},
+            "ambientacao": {},
+            "cards": {},
+            "adicionarCard": {},
             "pd": {},
             "pdMax": {},
             "jogador": {},
+            "classe": {},
+            "trilha": {},
+            "origem": {},
+            "nex": {},
             "pe": {},
             "san": {}
           },
@@ -4759,11 +4775,15 @@
       ],
       "additionalProperties": false
     },
-    "app": "ficha"
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": true,
+      "idempotente": true
+    }
   },
   {
     "nome": "dossie_ficha_ler",
-    "descricao": "Lê o resumo de uma ficha (atributos, PV/PD; ameaça: VD, defesa, ações).",
+    "descricao": "Lê o resumo de uma ficha (atributos, PV/PD, perícias, cards; ameaça: VD/nível, RD/defesa, ataques, habilidades).",
     "esquema": {
       "type": "object",
       "properties": {
@@ -4777,11 +4797,37 @@
       ],
       "additionalProperties": false
     },
-    "app": "ficha"
+    "app": "ficha",
+    "anotacoes": {
+      "leitura": true,
+      "idempotente": true
+    }
+  },
+  {
+    "nome": "dossie_ficha_remover",
+    "descricao": "Remove uma ficha ou ameaça do Dossiê pelo id. Recusa apagar a única ficha restante ou fichas da sala online.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Id da ficha (de dossie_fichas_listar)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": true,
+      "idempotente": false
+    }
   },
   {
     "nome": "dossie_fichas_listar",
-    "descricao": "Lista as fichas do Dossiê (personagens e ameaças) com id, ref, nome, tipo e sistema.",
+    "descricao": "Lista as fichas do Dossiê (personagens e ameaças) com id, ref, nome, tipo, sistema e pasta.",
     "esquema": {
       "type": "object",
       "properties": {
@@ -4795,12 +4841,156 @@
         "busca": {
           "type": "string",
           "description": "Parte do nome."
+        },
+        "pasta": {
+          "type": "string",
+          "description": "Filtrar por pasta (id ou nome)."
         }
       },
       "required": [],
       "additionalProperties": false
     },
-    "app": "ficha"
+    "app": "ficha",
+    "anotacoes": {
+      "leitura": true,
+      "idempotente": true
+    }
+  },
+  {
+    "nome": "dossie_pasta_criar",
+    "descricao": "Cria uma pasta personalizada no Dossiê (com pasta pai, cor, ícone e modo de ficha opcionais). Devolve a pasta criada.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "nome": {
+          "type": "string",
+          "description": "Nome da pasta."
+        },
+        "pai": {
+          "type": "string",
+          "description": "Id ou nome da pasta pai (opcional)."
+        },
+        "cor": {
+          "type": "string",
+          "description": "Cor hex, ex.: \"#3187ff\"."
+        },
+        "icone": {
+          "type": "string",
+          "description": "Nome do ícone (folder, shield, skull, user, sun…)."
+        },
+        "modo": {
+          "type": "string",
+          "enum": [
+            "traditional",
+            "cinematic",
+            "vigilia",
+            "solace"
+          ],
+          "description": "Modo padrão das fichas da pasta."
+        }
+      },
+      "required": [
+        "nome"
+      ],
+      "additionalProperties": false
+    },
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": false,
+      "idempotente": false
+    }
+  },
+  {
+    "nome": "dossie_pasta_editar",
+    "descricao": "Edita uma pasta existente do Dossiê (renomeia, muda pai, cor, ícone ou modo padrão das fichas).",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "pasta": {
+          "type": "string",
+          "description": "Id ou nome da pasta."
+        },
+        "nome": {
+          "type": "string",
+          "description": "Novo nome."
+        },
+        "pai": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Novo pai (id/nome) ou null para raiz."
+        },
+        "cor": {
+          "type": "string",
+          "description": "Cor hex."
+        },
+        "icone": {
+          "type": "string",
+          "description": "Ícone."
+        },
+        "modo": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "traditional",
+            "cinematic",
+            "vigilia",
+            "solace",
+            null
+          ],
+          "description": "Modo padrão ou null."
+        }
+      },
+      "required": [
+        "pasta"
+      ],
+      "additionalProperties": false
+    },
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": true,
+      "idempotente": true
+    }
+  },
+  {
+    "nome": "dossie_pasta_remover",
+    "descricao": "Remove uma pasta personalizada do Dossiê. As fichas e subpastas são movidas para a pasta pai ou padrão.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "pasta": {
+          "type": "string",
+          "description": "Id ou nome da pasta a remover."
+        }
+      },
+      "required": [
+        "pasta"
+      ],
+      "additionalProperties": false
+    },
+    "app": "ficha",
+    "anotacoes": {
+      "destrutiva": true,
+      "idempotente": false
+    }
+  },
+  {
+    "nome": "dossie_pastas_listar",
+    "descricao": "Lista as pastas do Dossiê com id, nome, tipo, pasta pai, modo de visualização e quantidade de fichas.",
+    "esquema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "app": "ficha",
+    "anotacoes": {
+      "leitura": true,
+      "idempotente": true
+    }
   },
   {
     "nome": "jukebox_cena_criar",

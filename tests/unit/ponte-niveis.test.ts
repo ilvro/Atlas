@@ -66,13 +66,13 @@ test('o índice de plataforma_ferramentas traz toda ferramenta que não é SEMPR
   } finally { await mcp.fechar(); }
 });
 
-test('destrutivas sob demanda do catálogo-base são exatamente as 14 das Decisões', () => {
+test('destrutivas sob demanda do catálogo-base são exatamente as 17 das Decisões', () => {
   const destrutivas = [...new Set(base
     .filter(f => !ehSempre(f.nome) && !FERRAMENTAS_INTERNAS_OCULTAS.includes(f.nome))
     .filter(f => ehDestrutiva(anotacoesDaFerramenta(f.nome, f.anotacoes)))
     .map(f => f.nome))].sort();
   assert.deepEqual(destrutivas, ['atelie_documento_editar', 'atlas_ambiente', 'atlas_andares', 'atlas_arranjo', 'atlas_caminho', 'dossie_ficha_editar',
-    'jukebox_efeito', 'jukebox_parar', 'jukebox_tocar', 'mesa_elenco', 'mesa_entidade_editar', 'mesa_sessao_editar', 'quadro_editar', 'quadro_remover']);
+    'dossie_ficha_remover', 'dossie_pasta_editar', 'dossie_pasta_remover', 'jukebox_efeito', 'jukebox_parar', 'jukebox_tocar', 'mesa_elenco', 'mesa_entidade_editar', 'mesa_sessao_editar', 'quadro_editar', 'quadro_remover']);
 });
 
 test('linhaDoIndice, indiceSobDemanda e sugerirNomes', () => {

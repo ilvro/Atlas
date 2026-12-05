@@ -6,9 +6,14 @@ O texto abaixo saiu das descrições do catálogo para o catálogo ficar enxuto.
 
 ## dossie_ameaca_criar
 
-Cria uma ficha de ameaça (monstro) no Dossiê com os números do VD, como o wizard: defesa, PV, salvaguardas, presença e dano vêm da tabela de balanceamento. A ficha abre na tela e entra na campanha como "ameaca". Devolve o id.
+Cria uma ficha de ameaça (monstro) no Dossiê em `"original"` (VD, tabela de balanceamento) ou `"ordem2"` (nível 1..10 ou preset oficial). A ficha abre na tela e entra na campanha como "ameaca". Devolve o id.
 
-Parâmetros:
+Parâmetros comuns:
+
+- `pasta`: Pasta destino (id ou nome, de `dossie_pastas_listar`).
+- `sistema`: `"original"` (padrão) ou `"ordem2"`.
+
+Parâmetros de `"original"`:
 
 - `vd`: Valor de Desafio (20, 40, 60, 80, 100... até 400).
 - `elementos`: Obrigatório se paranormal; o primeiro é o principal.
@@ -19,74 +24,84 @@ Parâmetros:
 - `arquetipo`: Opcional: ajusta atributos, PV e Defesa como no wizard. Sem ele, PV e Defesa saem exatamente da tabela.
 - `descricao`: Vai para as notas do mestre da ficha.
 - `acoes`: Substitui a ação padrão ("Agredir"). Com "dano", a ação leva um ataque com o teste da tabela.
-- `numeros`: Números diretos, para ameaças de outro sistema (ex.: Ordem 2 / OP2), cuja tabela não é a do VD. O que vier aqui substitui o calculado pelo VD; o que for omitido continua vindo do VD. Campos (todos opcionais, inteiros, com limites; fora da faixa vira erro com a mensagem do campo):
-  - `pv` (1 a 99999; vale para PV atuais e máximos), `defesa` (0 a 200), `deslocamento` (metros, 0 a 300), `dtPresenca` (0 a 100; erro se a ameaça não tem presença perturbadora, como a mundana).
-  - `fortitude`, `reflexos`, `vontade`: bônus da salvaguarda (0 a 200). Os dados do teste seguem o atributo (Vigor, Agilidade, Presença).
-  - `atributos`: objeto com `for`, `agi`, `int`, `pre`, `vig` (0 a 20); só troca os informados e atualiza os dados das salvaguardas e sentidos.
-  - `pericias`: lista de `{ nome, dados, bonus }` (substitui a lista).
-  - `resistencias`: lista de `{ tipo, valor }`; `vulnerabilidades` e `imunidades`: listas de textos (cada uma substitui a lista).
+- `numeros`: Números diretos que substituem os do VD: `pv`, `defesa`, `deslocamento`, `dtPresenca`, `fortitude`, `reflexos`, `vontade`, `atributos` (`for/agi/int/pre/vig`), `pericias` (`[{ nome, dados, bonus }]`), `resistencias` (`[{ tipo, valor }]`), `vulnerabilidades`, `imunidades`.
 
-A resposta traz o resumo da ficha com os números finais (PV, defesa, salvaguardas, deslocamento, perícias, resistências). Exemplo para uma criatura do OP2: `numeros: { pv: 10, defesa: 14, fortitude: 4, reflexos: 6, vontade: 2 }`.
+Parâmetros de `"ordem2"`:
+
+- `nivel` (1 a 10), `preset` (`afogado`, `cria-da-floresta`, `aughisk`), `elemento` / `elementos`, `categoria`, `pv`, `rd`, `atributos` (`{ Físico, Mente, Emoção }` em `4, 6, 8, 10, 12, 20`), `descricao`, `estrategia`, `layout` (`1` ou `2`).
+- `pericias`: `[{ nome, dado }]` (dado em `4, 6, 8, 10, 12, 20`).
+- `ataques`: `[{ nome, alcance?: "corpo"|"distancia", atributo?, pericia?, dadoAtributo?, dadoPericia?, danoBase?: "RA"|"RB", danoBonus?, tipoDano?, observacao? }]`.
+- `habilidades`: `[{ nome, categoria?, fase?: "geral"|"distancia"|"corpo", texto?, subitens?: [{ titulo, texto }], aprimoramentos? }]`.
+- `imunidades`: lista de textos.
+- `presenca`: `{ ativa, titulo?, dt?, dano?, imuneNex? }`.
+- `enigma`: `{ ativo, texto?, resolvido?, zeraRdAoResolver? }`.
+- `investigacao`: `[{ pericia, dt, info }]`.
 
 ## dossie_ficha_criar
 
-Cria uma ficha de personagem mínima e coerente (os números derivados vêm das regras do sistema) e a abre na tela. Devolve o id. Ameaças usam dossie_ameaca_criar.
+Cria uma ficha de personagem e a abre na tela. Devolve o id. Ameaças usam `dossie_ameaca_criar`.
 
 Parâmetros:
 
-- `classe`: Só "original". Padrão: combatente.
-- `nex`: Só "original". Padrão: 5 (sobrevivente: estágio 1).
-- `atributos`: original: for, agi, vig, int, pre (0 a 7; padrão 1). ordem2: Físico, Mente, Emoção.
+- `pasta`: Pasta destino (id ou nome, de `dossie_pastas_listar`). Aplica o modo padrão da pasta automaticamente.
+- `favorita`: Booleano opcional.
+- `classe`, `nex`: Só `"original"`.
+- `perfil`, `vocacao`, `nivel`, `ambientacao`, `pv`, `pd`: Só `"ordem2"`.
+- `atributos`: original: `for, agi, vig, int, pre` (0 a 7). ordem2: `Físico, Mente, Emoção`.
 - `conceito`: Vai para a história da ficha.
 
 ## dossie_ficha_editar
 
-Edita campos simples de uma ficha (texto e números; veja a lista em "campos"). Não apaga fichas nem mexe em retrato, licença do bestiário ou pastas.
-
-A ferramenta nunca responde sucesso sem o campo ter mudado: depois de salvar, ela relê a ficha, e se algum campo voltou ao valor anterior a resposta é erro, dizendo quais campos não ficaram (os demais foram gravados). Na resposta de sucesso, `gravado` mostra o valor que ficou em cada campo pedido. A ocupação (`ocupacao`) é texto livre, sem lista fixa: o que o assistente enviar é o que a ficha exibe, e não há bônus ligados a ela.
+Edita campos, listas e pasta de uma ficha existente (destrutiva, via `plataforma_executar_destrutiva`). Nunca responde sucesso sem o campo ter ficado gravado.
 
 Parâmetros:
 
-- `campos`: Campos por tipo de ficha. Ameaça: nome, subtitulo, vd, pv, pvMax, defesa, fortitude, reflexos, vontade, deslocamento, dtPresenca, atributos, pericias, resistencias, vulnerabilidades, imunidades, tipo, tamanho, notas. ordem2: nome, ocupacao, historia, pv, pvMax, pd, pdMax. original: nome, jogador, historia, pv, pe, san.
-- `campos.nome`: Nome da ameaça.
-- `campos.subtitulo`: Subtítulo (ex.: "SANGUE").
-- `campos.vd`: Valor de Desafio (só o rótulo; não recalcula os números).
-- `campos.pv`: PV atuais.
-- `campos.pvMax`: PV máximos (1 ou mais; se baixar abaixo dos PV atuais, os atuais acompanham).
-- `campos.defesa`: Defesa.
-- `campos.fortitude`, `campos.reflexos`, `campos.vontade`: Bônus da salvaguarda (0 a 200); os dados seguem o atributo.
-- `campos.deslocamento`: Deslocamento em metros (0 a 300).
-- `campos.dtPresenca`: DT da presença perturbadora (0 a 100); erro se a ameaça não tem presença.
-- `campos.atributos`: Atributos { for, agi, int, pre, vig } (0 a 20); troca só os informados.
-- `campos.pericias`: Perícias [{ nome, dados, bonus }]; substitui a lista.
-- `campos.resistencias`: Resistências a dano [{ tipo, valor }]; substitui a lista.
-- `campos.vulnerabilidades`, `campos.imunidades`: Listas de textos; substituem a lista.
-- `campos.tipo`: Tipo da criatura (Criatura, Relíquia, Humano, Animal, Veículo).
-- `campos.tamanho`: Tamanho: Minúsculo, Pequeno, Médio, Grande, Enorme, Colossal.
-- `campos.notas`: Notas do mestre (texto livre).
-- `campos.ocupacao`: Ocupação.
-- `campos.historia`: História / anotações.
-- `campos.pd`: PD (Pontos de Determinação) atuais.
-- `campos.pdMax`: PD máximos.
-- `campos.jogador`: Nome do jogador.
-- `campos.pe`: PE atuais.
-- `campos.san`: Sanidade atual.
+- `id`: Id da ficha.
+- `nome`: Atalho para `campos.nome`.
+- `pasta`: Move a ficha para outra pasta (id ou nome) e aplica o modo de visualização da pasta.
+- `campos`:
+  - **Ameaça `original`**: `nome`, `subtitulo`, `vd`, `pv`, `pvMax`, `defesa`, `fortitude`, `reflexos`, `vontade`, `deslocamento`, `dtPresenca`, `atributos`, `pericias`, `resistencias`, `vulnerabilidades`, `imunidades`, `elementos`, `acoes`, `tipo`, `tamanho`, `notas`, `favorita`.
+  - **Ameaça `ordem2`**: `nome`, `nivel`, `pv`, `pvMax`, `rd`, `elementos`, `atributos`, `pericias`, `ataques`, `habilidades`, `imunidades`, `presenca`, `enigma`, `enigmaResolvido`, `investigacao`, `descricao`, `estrategia`, `notas`, `layout`, `favorita`.
+  - **Personagem `ordem2`**: `nome`, `ocupacao`, `historia`, `perfil`, `nivel`, `ambientacao`, `atributos`, `pericias` (atualiza/adiciona `[{ nome, dado }]`), `cards` (substitui lista de cards), `adicionarCard` (`{ titulo, subtitulo?, texto?, tipo?: "habilidade"|"item", espacos? }`), `pv`, `pvMax`, `pd`, `pdMax`, `favorita`.
+  - **Personagem `original`**: `nome`, `jogador`, `historia`, `classe`, `trilha`, `origem`, `nex`, `atributos`, `pv`, `pe`, `san`, `favorita`.
+
+## dossie_ficha_remover
+
+Remove uma ficha ou ameaça pelo `id` (destrutiva, via `plataforma_executar_destrutiva`). Recusa apagar a única ficha restante ou fichas da sala online.
+
+## dossie_pastas_listar
+
+Lista as pastas do Dossiê com `id`, `nome`, `tipo`, `pai`, `cor`, `icone`, `modo`, `sistema` e quantidade de `fichas`.
+
+## dossie_pasta_criar
+
+Cria uma pasta personalizada (`nome`, e opcionais `pai`, `cor`, `icone`, `modo`: `traditional | cinematic | vigilia | solace`).
+
+## dossie_pasta_editar
+
+Edita uma pasta existente por `pasta` (id ou nome): altera `nome`, `pai` (`null` move para a raiz; recusado em pastas de sistema), `cor`, `icone` ou `modo` (`null` limpa).
+
+## dossie_pasta_remover
+
+Remove uma pasta personalizada por `pasta` (id ou nome). Recusa pastas de sistema. Fichas e subpastas são movidas para a pasta pai ou padrão.
 
 ## dossie_ficha_ler
 
-Lê uma ficha em resumo legível: nome, sistema, atributos, PV/PD e, para ameaça, VD, elementos, defesa, salvaguardas e ações.
+Lê uma ficha em resumo legível: nome, sistema, pasta, atributos, PV/PD, perícias, cards e, para ameaça, VD/nível, elementos, RD/defesa, ataques, habilidades, presença, enigma e investigação.
 
 Parâmetros:
 
-- `id`: Id da ficha (de dossie_fichas_listar).
+- `id`: Id da ficha (de `dossie_fichas_listar`).
 
 ## dossie_fichas_listar
 
-Lista as fichas do Dossiê (personagens e ameaças): id, ref, nome, tipo, sistema. Filtre por tipo ou por parte do nome.
+Lista as fichas do Dossiê (personagens e ameaças): `id`, `ref`, `nome`, `tipo`, `sistema`, `pastaId` e `pasta`.
 
 Parâmetros:
 
+- `tipo`: `"personagem"` ou `"ameaca"`.
 - `busca`: Parte do nome, sem diferenciar maiúsculas e acentos.
+- `pasta`: Filtra por pasta (id ou nome).
 
 ## ordem2_consultar
 
