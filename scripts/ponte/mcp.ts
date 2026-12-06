@@ -11,6 +11,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { lerMensagem, appDoPrefixo } from './protocolo.ts';
 import type { AppConectado, Conteudo, FerramentaDoApp, Resultado, AnotacoesDaFerramenta } from './protocolo.ts';
 import { definirImagemNoAtelie } from './imagens.ts';
+import { gerarIlustracao, DESCRICAO_ILUSTRACAO_GERAR, ESQUEMA_ILUSTRACAO_GERAR, type NovaCamadaArte } from './arte.ts';
 import { registrarUso, lerUso, gravarUso, CAMINHO_USO_PADRAO } from './uso.ts';
 import { ehSempre, ehDestrutiva, indiceSobDemanda, sugerirNomes } from './niveis.ts';
 import { listarImagens, lerImagem, reescreverImagensDoQuadro, LADO_MAX_MINIATURA } from './arquivos.ts';
@@ -287,7 +288,7 @@ export function conectarNaPonte(op: PontaOpcoes): Ponta {
         // Ferramenta removida do código: sai do cache quando o app dela se registra sem ela.
         const appsAtivos = new Set(m.lista.map(f => f.app));
         for (const [nome, f] of catalogo) {
-          if (nome === 'jukebox_preset_ler' || nome === 'jukebox_preset_adicionar' || nome === 'jukebox_preset_abrir' || nome === 'atelie_imagem_definir' || nome === 'arquivo_imagens' || nome === 'ordem2_consultar') continue;
+          if (nome === 'jukebox_preset_ler' || nome === 'jukebox_preset_adicionar' || nome === 'jukebox_preset_abrir' || nome === 'atelie_imagem_definir' || nome === 'atelie_ilustracao_gerar' || nome === 'arquivo_imagens' || nome === 'ordem2_consultar') continue;
           if (appsAtivos.has(f.app) && !m.lista.some(nova => nova.nome === nome)) {
             catalogo.delete(nome);
           }
@@ -478,11 +479,24 @@ export const ESQUEMA_IMAGEM_DEFINIR = {
   properties: {
     id: { type: 'string', description: 'Id do documento (atelie_documentos_listar).' },
     campo: { type: 'string', description: 'Rótulo ou layerId do campo de imagem (atelie_documento_ler).' },
+    layerId: { type: 'string', description: 'Id da camada de imagem existente para substituir.' },
     arquivo: { type: 'string', description: 'Caminho da imagem PNG, JPEG ou WebP no disco.' },
+    tintaNoPapel: { type: 'boolean', description: 'Remove fundo claro e aplica multiply para fundir no papel.' },
+    onde: { type: 'string', description: 'Posição na página ao inserir nova camada (centro, topo…).' },
+    tamanho: {
+      anyOf: [{ type: 'string' }, { type: 'number', minimum: 0.03, maximum: 1 }],
+      description: 'Lado maior: pequeno, medio, grande ou fração 0,03..1.',
+    },
+    rotacao: { type: 'number', minimum: -360, maximum: 360, description: 'Rotação em graus (-360 a 360).' },
+    moldura: { type: 'string', enum: ['nenhuma', 'polaroide', 'serrilhada'], description: 'Moldura: nenhuma, polaroide ou serrilhada.' },
+    presa: { type: 'string', enum: ['nenhuma', 'fita', 'clipe', 'cantoneiras', 'alfinete'], description: 'Fixação: nenhuma, fita, clipe, cantoneiras ou alfinete.' },
+    ver: { type: 'boolean', description: 'Devolve também a imagem atualizada do documento.' },
   },
-  required: ['id', 'campo', 'arquivo'],
+  required: ['id', 'arquivo'],
   additionalProperties: false,
 };
+
+export { DESCRICAO_ILUSTRACAO_GERAR, ESQUEMA_ILUSTRACAO_GERAR };
 
 export const ESQUEMA_ARQUIVO_IMAGENS = {
   type: 'object' as const,
@@ -838,13 +852,67 @@ export async function chamarFerramenta(ponta: Ponta, nome: string, args: Record<
   if (nome === 'atelie_imagem_definir') {
     try {
       const id = String(args?.id ?? '');
-      const campo = String(args?.campo ?? '');
       const arquivo = String(args?.arquivo ?? '');
       if (!id) throw new Error('Parâmetro "id" é obrigatório');
-      if (!campo) throw new Error('Parâmetro "campo" é obrigatório');
       if (!arquivo) throw new Error('Parâmetro "arquivo" é obrigatório');
-      const r = await definirImagemNoAtelie(ponta, { id, campo, arquivo });
+      const r = await definirImagemNoAtelie(ponta, {
+        id,
+        arquivo,
+        ...(typeof args?.campo === 'string' && args.campo ? { campo: args.campo } : {}),
+        ...(typeof args?.layerId === 'string' && args.layerId ? { layerId: args.layerId } : {}),
+        ...(typeof args?.tintaNoPapel === 'boolean' ? { tintaNoPapel: args.tintaNoPapel } : {}),
+        ...(typeof args?.onde === 'string' ? { onde: args.onde } : {}),
+        ...(typeof args?.tamanho === 'string' || typeof args?.tamanho === 'number' ? { tamanho: args.tamanho } : {}),
+        ...(typeof args?.rotacao === 'number' ? { rotacao: args.rotacao } : {}),
+        ...(typeof args?.moldura === 'string' ? { moldura: args.moldura } : {}),
+        ...(typeof args?.presa === 'string' ? { presa: args.presa } : {}),
+        ...(args?.ver === true ? { ver: true } : {}),
+      });
+      if (r && typeof r === 'object' && 'vista' in r) {
+        const { vista, ...resto } = r as { vista?: { dados: string; mime: string }; [k: string]: unknown };
+        const content: ResultadoMcp['content'] = [{ type: 'text' as const, text: JSON.stringify(resto, null, 2) }];
+        if (vista) content.push({ type: 'image' as const, data: vista.dados, mimeType: vista.mime });
+        return { content };
+      }
       return { content: [{ type: 'text' as const, text: JSON.stringify(r, null, 2) }] };
+    } catch (err) {
+      return { isError: true, content: [{ type: 'text' as const, text: (err as Error).message }] };
+    }
+  }
+
+  if (nome === 'atelie_ilustracao_gerar') {
+    try {
+      const id = String(args?.id ?? '');
+      const prompt = String(args?.prompt ?? '');
+      if (!id) throw new Error('Parâmetro "id" é obrigatório');
+      if (!prompt) throw new Error('Parâmetro "prompt" é obrigatório');
+      const novaCamada =
+        typeof args?.novaCamada === 'boolean'
+          ? args.novaCamada
+          : args?.novaCamada && typeof args.novaCamada === 'object' && !Array.isArray(args.novaCamada)
+            ? (args.novaCamada as NovaCamadaArte)
+            : undefined;
+      const r = await gerarIlustracao(ponta, {
+        id,
+        prompt,
+        ...(typeof args?.estilo === 'string' ? { estilo: args.estilo } : {}),
+        ...(typeof args?.proporcao === 'string' ? { proporcao: args.proporcao } : {}),
+        ...(typeof args?.campo === 'string' && args.campo ? { campo: args.campo } : {}),
+        ...(typeof args?.layerId === 'string' && args.layerId ? { layerId: args.layerId } : {}),
+        ...(novaCamada !== undefined ? { novaCamada } : {}),
+        ...(typeof args?.onde === 'string' ? { onde: args.onde } : {}),
+        ...(typeof args?.tamanho === 'string' || typeof args?.tamanho === 'number' ? { tamanho: args.tamanho } : {}),
+        ...(typeof args?.rotacao === 'number' ? { rotacao: args.rotacao } : {}),
+        ...(typeof args?.moldura === 'string' ? { moldura: args.moldura } : {}),
+        ...(typeof args?.presa === 'string' ? { presa: args.presa } : {}),
+        ...(typeof args?.nome === 'string' ? { nome: args.nome } : {}),
+        ...(typeof args?.tintaNoPapel === 'boolean' ? { tintaNoPapel: args.tintaNoPapel } : {}),
+        ...(args?.ver === true ? { ver: true } : {}),
+      });
+      const { vista, ...resto } = r;
+      const content: ResultadoMcp['content'] = [{ type: 'text' as const, text: JSON.stringify(resto, null, 2) }];
+      if (vista) content.push({ type: 'image' as const, data: vista.dados, mimeType: vista.mime });
+      return { content };
     } catch (err) {
       return { isError: true, content: [{ type: 'text' as const, text: (err as Error).message }] };
     }

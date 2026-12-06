@@ -356,6 +356,203 @@
     }
   },
   {
+    "nome": "atelie_desenho_acrescentar",
+    "descricao": "Desenha no documento via SVG sanitizado (estilo tinta/lápis/carvão/sépia/gravura) ou traços de pincel (setas, círculos, X, contagem, rotas, livre). Detalhes: plataforma_guia ferramentas-atelie.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "id",
+        "tipo"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "De atelie_documentos_listar."
+        },
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "svg",
+            "tracos"
+          ],
+          "description": "svg (diagrama/ilustração) ou tracos (pincel)."
+        },
+        "svg": {
+          "type": "string",
+          "description": "tipo svg: código <svg ...>...</svg> autocontido."
+        },
+        "estilo": {
+          "type": "string",
+          "enum": [
+            "limpo",
+            "tinta",
+            "sepia",
+            "lapis",
+            "carvao",
+            "vermelho"
+          ],
+          "description": "tipo svg: tinta (padrão), sepia, lapis, carvao, vermelho, limpo."
+        },
+        "tremor": {
+          "type": "boolean",
+          "description": "tipo svg: tremor sutil de bico de pena à mão."
+        },
+        "cor": {
+          "type": "string",
+          "description": "Cor da tinta (nome ou #rrggbb)."
+        },
+        "tracos": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "description": "tipo tracos: lista de traços (livre, seta, circulo, x, contagem, linha).",
+          "items": {
+            "type": "object",
+            "required": [
+              "tipo"
+            ],
+            "additionalProperties": true,
+            "properties": {
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "livre",
+                  "seta",
+                  "circulo",
+                  "x",
+                  "contagem",
+                  "linha"
+                ]
+              },
+              "ponta": {
+                "type": "string",
+                "enum": [
+                  "pen",
+                  "pencil",
+                  "chalk",
+                  "drybrush",
+                  "marker",
+                  "nib"
+                ]
+              },
+              "cor": {
+                "type": "string"
+              },
+              "luz": {
+                "type": "string",
+                "enum": [
+                  "both",
+                  "normal",
+                  "uv"
+                ]
+              }
+            }
+          }
+        },
+        "campo": {
+          "type": "string",
+          "description": "tipo svg: substitui campo de imagem."
+        },
+        "layerId": {
+          "type": "string",
+          "description": "tipo svg: substitui camada de imagem."
+        },
+        "onde": {
+          "type": "string",
+          "description": "canto-*, centro, livre, perto:<trecho>."
+        },
+        "tamanho": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "pequeno",
+                "medio",
+                "grande"
+              ]
+            },
+            {
+              "type": "number",
+              "minimum": 0.03,
+              "maximum": 1
+            }
+          ]
+        },
+        "xRel": {
+          "type": "number",
+          "description": "Posição X relativa (0..1)."
+        },
+        "yRel": {
+          "type": "number",
+          "description": "Posição Y relativa (0..1)."
+        },
+        "larguraRel": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Largura relativa (0..1)."
+        },
+        "alturaRel": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Altura relativa (0..1)."
+        },
+        "rotacao": {
+          "type": "number",
+          "description": "Graus."
+        },
+        "opacidade": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "moldura": {
+          "type": "string",
+          "enum": [
+            "polaroide",
+            "serrilhada",
+            "nenhuma"
+          ]
+        },
+        "presa": {
+          "type": "string",
+          "enum": [
+            "fita",
+            "clipe",
+            "cantoneiras",
+            "alfinete",
+            "nenhuma"
+          ]
+        },
+        "nome": {
+          "type": "string",
+          "description": "Nome da camada."
+        },
+        "luz": {
+          "type": "string",
+          "enum": [
+            "both",
+            "normal",
+            "uv"
+          ],
+          "description": "both (padrão), normal ou uv."
+        },
+        "semente": {
+          "type": "integer",
+          "description": "Semente determinística."
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolve também a imagem do documento pronto (para conferir e corrigir)."
+        }
+      }
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": false
+    }
+  },
+  {
     "nome": "atelie_documento_acabar",
     "descricao": "Dá acabamento a um documento: papel, idade, envelhecimento (queimado, molhado…), silhueta (rasgado…) e anotações à mão. Use depois de criar. Reaplicar troca o acabamento anterior. Detalhes: plataforma_guia ferramentas-atelie.",
     "esquema": {
@@ -503,12 +700,11 @@
   },
   {
     "nome": "atelie_documento_compor",
-    "descricao": "Monta um documento do zero, sem modelo, com blocos empilhados (timbre, título, parágrafos, formulário, tabela, assinatura, foto, separador, rodapé com código, ilustração). A folha cresce ou a letra encolhe para caber. Aceita acabamento, anotações e texto UV. Use quando nenhum modelo serve. Detalhes: plataforma_guia ferramentas-atelie.",
+    "descricao": "Monta documento do zero com blocos, página dupla (esquerda/direita) ou colagem livre (itens + setas). Suporta moldura, marca-d'água, texto rico inline, acabamento, anotações e texto UV. Detalhes: plataforma_guia ferramentas-atelie.",
     "esquema": {
       "type": "object",
       "required": [
-        "nome",
-        "blocos"
+        "nome"
       ],
       "additionalProperties": false,
       "properties": {
@@ -525,13 +721,14 @@
             "cartao",
             "recibo",
             "quadrado",
-            "tira"
+            "tira",
+            "pagina-dupla"
           ],
-          "description": "Tamanho da folha (padrão A4)."
+          "description": "Tamanho da folha (padrão A4 ou pagina-dupla)."
         },
         "papel": {
           "type": "string",
-          "description": "Papel da casa: \"oficio-creme\", \"kraft\", \"papel-maquina\"… (padrão: o do formato)."
+          "description": "Papel da casa: \"oficio-creme\", \"kraft\", \"caderno\"…"
         },
         "idade": {
           "type": "string",
@@ -549,6 +746,7 @@
             "maquina-antiga",
             "mono",
             "manuscrita",
+            "marcador",
             "caligrafia",
             "impressa-antiga",
             "jornal",
@@ -566,6 +764,21 @@
           "type": "string",
           "description": "Cor do texto, #rrggbb (padrão quase preto)."
         },
+        "moldura": {
+          "type": "string",
+          "description": "Moldura de página (vitoriana, medieval, diploma, art-deco, fio-duplo…)."
+        },
+        "marcaDagua": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Texto, id de elemento ou { texto?, elemento?, opacidade?, rotacao? }."
+        },
         "blocos": {
           "type": "array",
           "minItems": 1,
@@ -575,193 +788,146 @@
             "required": [
               "tipo"
             ],
-            "additionalProperties": false,
-            "description": "Um bloco da folha; cada tipo usa só alguns campos (veja o guia).",
+            "additionalProperties": true,
+            "description": "Bloco da folha; campos por tipo no guia ferramentas-atelie.",
             "properties": {
               "tipo": {
                 "type": "string",
                 "enum": [
                   "timbre",
                   "titulo",
+                  "titulo-circulado",
                   "paragrafos",
                   "formulario",
                   "tabela",
                   "assinatura",
+                  "assinaturas",
+                  "lado-a-lado",
                   "foto",
+                  "ilustracao",
                   "separador",
-                  "rodape-codigo",
-                  "ilustracao"
+                  "rodape-codigo"
                 ]
               },
               "texto": {
-                "type": "string",
-                "description": "timbre, titulo, paragrafos, separador, rodape-codigo."
-              },
-              "textos": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "paragrafos: um item por parágrafo."
-              },
-              "subtitulo": {
-                "type": "string",
-                "description": "timbre: endereço, lema…"
-              },
-              "emblema": {
-                "type": "string",
-                "description": "timbre: id de um elemento (atelie_elementos_listar)."
-              },
-              "pares": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "rotulo": {
-                      "type": "string"
-                    },
-                    "valor": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "description": "formulario: [{ rotulo, valor }]."
-              },
-              "colunas": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "enum": [
-                      1,
-                      2
-                    ]
-                  },
-                  {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "titulo": {
-                          "type": "string"
-                        },
-                        "largura": {
-                          "type": "number"
-                        },
-                        "alinhar": {
-                          "type": "string"
-                        }
-                      }
-                    }
-                  }
-                ],
-                "description": "formulario: 1 ou 2; tabela: [{ titulo, largura?, alinhar? }]."
-              },
-              "linhas": {
-                "type": "array",
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "description": "tabela: uma lista de células por linha."
-              },
-              "total": {
-                "type": "string",
-                "description": "tabela: linha de total abaixo."
-              },
-              "nome": {
-                "type": "string",
-                "description": "assinatura: nome do signatário."
-              },
-              "cargo": {
                 "type": "string"
-              },
-              "data": {
-                "type": "string"
-              },
-              "assinado": {
-                "type": "string",
-                "description": "assinatura: como assina (padrão: o nome)."
-              },
-              "imagem": {
-                "type": "string",
-                "description": "foto, ilustracao: id de atelie_elementos_listar."
-              },
-              "legenda": {
-                "type": "string",
-                "description": "foto, ilustracao: legenda à mão (vira campo)."
-              },
-              "largura": {
-                "type": "string",
-                "enum": [
-                  "pequeno",
-                  "medio",
-                  "grande",
-                  "total"
-                ]
-              },
-              "estilo": {
-                "type": "string",
-                "enum": [
-                  "linha",
-                  "dupla",
-                  "pontilhada",
-                  "ornamento",
-                  "espaco"
-                ],
-                "description": "separador."
-              },
-              "codigo": {
-                "type": "string",
-                "description": "rodape-codigo: texto em código de barras."
-              },
-              "campo": {
-                "type": "string",
-                "description": "paragrafos: rótulo do campo (padrão Texto)."
               },
               "fonte": {
-                "type": "string",
-                "enum": [
-                  "maquina",
-                  "maquina-antiga",
-                  "mono",
-                  "manuscrita",
-                  "caligrafia",
-                  "impressa-antiga",
-                  "jornal",
-                  "serifada",
-                  "gotica",
-                  "estencil",
-                  "cartaz",
-                  "tela",
-                  "moderna",
-                  "codigo-de-barras"
-                ],
-                "description": "Letra do bloco (padrão: a do documento)."
-              },
-              "tamanho": {
-                "type": "string",
-                "enum": [
-                  "pequeno",
-                  "medio",
-                  "grande"
-                ]
-              },
-              "alinhamento": {
-                "type": "string",
-                "enum": [
-                  "esquerda",
-                  "centro",
-                  "direita"
-                ]
+                "type": "string"
               },
               "cor": {
-                "type": "string",
-                "description": "#rrggbb."
+                "type": "string"
               }
             }
           }
+        },
+        "esquerda": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object"
+          },
+          "description": "pagina-dupla: blocos da página esquerda."
+        },
+        "direita": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object"
+          },
+          "description": "pagina-dupla: blocos da página direita."
+        },
+        "capa": {
+          "type": "boolean",
+          "description": "pagina-dupla: borda fina de capa externa."
+        },
+        "itens": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": [
+              "tipo",
+              "x",
+              "y",
+              "largura"
+            ],
+            "additionalProperties": true,
+            "description": "Item de colagem em fração 0..1 da página (guia ferramentas-atelie).",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "texto",
+                  "foto",
+                  "ilustracao",
+                  "elemento",
+                  "carimbo",
+                  "nota"
+                ]
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "largura": {
+                "type": "number"
+              },
+              "altura": {
+                "type": "number"
+              },
+              "rotacao": {
+                "type": "number"
+              }
+            }
+          },
+          "description": "Modo livre/colagem: itens em coordenadas 0..1."
+        },
+        "setas": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": [
+              "de",
+              "para"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "de": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "para": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "cor": {
+                "type": "string"
+              },
+              "mao": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Setas à mão ligando itens do modo livre."
         },
         "categoria": {
           "type": "string"
@@ -778,134 +944,15 @@
         },
         "acabamento": {
           "type": "object",
-          "additionalProperties": false,
-          "description": "Papel, idade, envelhecimento e silhueta; reaplicar troca o anterior.",
-          "properties": {
-            "papel": {
-              "type": "string",
-              "description": "Papel da casa: \"oficio-creme\", \"kraft\"… (só onde o modelo tem papel da casa)."
-            },
-            "idade": {
-              "type": "string",
-              "enum": [
-                "novo",
-                "usado",
-                "antigo"
-              ]
-            },
-            "envelhecimento": {
-              "type": "string",
-              "enum": [
-                "novo",
-                "usado",
-                "antigo",
-                "pergaminho-secular",
-                "caderno-campo",
-                "manchado-tinta",
-                "sangue-borda",
-                "arquivo-morto",
-                "queimado",
-                "molhado",
-                "ensanguentado",
-                "destruido",
-                "nenhum"
-              ],
-              "description": "Receita de desgaste."
-            },
-            "intensidade": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1.5,
-              "description": "Força do envelhecimento (padrão 1)."
-            },
-            "silhueta": {
-              "type": "string",
-              "enum": [
-                "rasgado-topo",
-                "rasgado-bordas",
-                "queimado",
-                "recorte-tesoura",
-                "picote",
-                "deckle",
-                "canto-arrancado",
-                "meia-folha",
-                "nenhuma"
-              ],
-              "description": "Corte das bordas (rasgado, queimado, picote…)."
-            },
-            "semente": {
-              "type": "integer",
-              "description": "Para repetir o mesmo resultado (padrão: sorteada)."
-            }
-          }
+          "description": "Papel, idade, envelhecimento, intensidade, silhueta (como em acabar)."
         },
         "anotacoes": {
           "type": "array",
           "maxItems": 20,
-          "description": "Anotações à mão de outra pessoa, com seta opcional até um trecho.",
           "items": {
-            "type": "object",
-            "required": [
-              "texto"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "texto": {
-                "type": "string",
-                "description": "O que a pessoa escreveu (\"ELE MENTE\", \"?!\")."
-              },
-              "onde": {
-                "type": "string",
-                "description": "margem-dir, margem-esq, topo, rodape, canto-*, perto:<trecho>, sobre:<campo>"
-              },
-              "mao": {
-                "type": "string",
-                "enum": [
-                  "caneta-azul",
-                  "caneta-vermelha",
-                  "caneta-preta",
-                  "lapis",
-                  "marcador",
-                  "giz-de-cera",
-                  "sangue"
-                ],
-                "description": "Instrumento e cor (padrão caneta-azul)."
-              },
-              "pessoa": {
-                "type": "string",
-                "description": "Quem escreve: a mesma pessoa tem a mesma letra (padrão: a mão)."
-              },
-              "seta": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "boolean"
-                  }
-                ],
-                "description": "Trecho literal do texto até onde vai uma seta à mão (true = o trecho de perto:)."
-              },
-              "inclinacao": {
-                "type": "number",
-                "minimum": -45,
-                "maximum": 45,
-                "description": "Graus (padrão: sorteada entre −8 e 8)."
-              },
-              "tamanho": {
-                "type": "string",
-                "enum": [
-                  "pequeno",
-                  "medio",
-                  "grande"
-                ]
-              },
-              "cor": {
-                "type": "string",
-                "description": "#rrggbb, troca a cor da mão."
-              }
-            }
-          }
+            "type": "object"
+          },
+          "description": "Anotações à mão [{ texto, onde?, mao?, pessoa?, seta? }] (guia)."
         },
         "ver": {
           "type": "boolean",
@@ -913,7 +960,10 @@
         }
       }
     },
-    "app": "atelie"
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": false
+    }
   },
   {
     "nome": "atelie_documento_criar",
@@ -1294,6 +1344,246 @@
     }
   },
   {
+    "nome": "atelie_documento_verso",
+    "descricao": "Cria ou substitui o verso de um documento existente e vincula frente e verso. Aceita modelo (com campos), blocos/itens (via compor) ou verso no papel da frente só com acabamento, anotações e texto UV. Detalhes: plataforma_guia ferramentas-atelie.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Id do documento da frente (de atelie_documentos_listar)."
+        },
+        "nome": {
+          "type": "string",
+          "description": "Nome do verso (padrão: \"<nome> (verso)\")."
+        },
+        "modelo": {
+          "type": "string",
+          "description": "Id/nome de modelo para o verso (de atelie_modelos_listar)."
+        },
+        "campos": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Texto por rótulo de campo."
+        },
+        "variar": {
+          "type": "boolean",
+          "description": "Com modelo: varia manchas e ângulos (padrão verdadeiro)."
+        },
+        "formato": {
+          "type": "string",
+          "enum": [
+            "A4",
+            "carta",
+            "bilhete",
+            "cartao",
+            "recibo",
+            "quadrado",
+            "tira",
+            "pagina-dupla"
+          ],
+          "description": "Com compor: tamanho da folha."
+        },
+        "papel": {
+          "type": "string",
+          "description": "Papel da casa para o verso."
+        },
+        "idade": {
+          "type": "string",
+          "enum": [
+            "novo",
+            "usado",
+            "antigo"
+          ]
+        },
+        "fonte": {
+          "type": "string",
+          "enum": [
+            "maquina",
+            "maquina-antiga",
+            "mono",
+            "manuscrita",
+            "marcador",
+            "caligrafia",
+            "impressa-antiga",
+            "jornal",
+            "serifada",
+            "gotica",
+            "estencil",
+            "cartaz",
+            "tela",
+            "moderna",
+            "codigo-de-barras"
+          ]
+        },
+        "tinta": {
+          "type": "string",
+          "description": "#rrggbb."
+        },
+        "moldura": {
+          "type": "string",
+          "description": "Moldura de página (vitoriana, medieval, diploma…)."
+        },
+        "marcaDagua": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object"
+            }
+          ],
+          "description": "Marca-d'água no verso."
+        },
+        "blocos": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object"
+          },
+          "description": "Blocos do verso (mesmo formato de atelie_documento_compor)."
+        },
+        "esquerda": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object"
+          },
+          "description": "pagina-dupla: blocos da página esquerda."
+        },
+        "direita": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object"
+          },
+          "description": "pagina-dupla: blocos da página direita."
+        },
+        "capa": {
+          "type": "boolean"
+        },
+        "itens": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": [
+              "tipo",
+              "x",
+              "y",
+              "largura"
+            ],
+            "additionalProperties": true,
+            "description": "Item de colagem em fração 0..1 da página (guia ferramentas-atelie).",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "texto",
+                  "foto",
+                  "ilustracao",
+                  "elemento",
+                  "carimbo",
+                  "nota"
+                ]
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "largura": {
+                "type": "number"
+              },
+              "altura": {
+                "type": "number"
+              },
+              "rotacao": {
+                "type": "number"
+              }
+            }
+          },
+          "description": "Itens livres em coordenadas 0..1."
+        },
+        "setas": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "required": [
+              "de",
+              "para"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "de": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "para": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "cor": {
+                "type": "string"
+              },
+              "mao": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Setas ligando itens livres."
+        },
+        "textoUV": {
+          "type": "string",
+          "description": "Visível só sob a luz UV no verso."
+        },
+        "acabamento": {
+          "type": "object",
+          "description": "Papel, idade, envelhecimento, intensidade, silhueta (como em acabar)."
+        },
+        "anotacoes": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object"
+          },
+          "description": "Anotações à mão [{ texto, onde?, mao?, pessoa?, seta? }] (guia)."
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolve também a imagem do documento pronto (para conferir e corrigir)."
+        }
+      }
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": false
+    }
+  },
+  {
     "nome": "atelie_documentos_listar",
     "descricao": "Lista os documentos arquivados (recentes primeiro): id, nome, categoria, tags, UV, revisão.",
     "esquema": {
@@ -1342,6 +1632,200 @@
     }
   },
   {
+    "nome": "atelie_ilustracao_gerar",
+    "descricao": "Gera ou recria ilustração sob medida para um handout do Ateliê (campo, layerId ou nova camada), fundindo o traço no papel.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Id do documento no Ateliê (atelie_documentos_listar)."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Descrição detalhada da cena, mapa, objeto ou diagrama."
+        },
+        "estilo": {
+          "type": "string",
+          "enum": [
+            "bico-de-pena",
+            "mapa-pergaminho",
+            "diagrama-tecnico",
+            "gravura-antiga",
+            "rabisco-lapis",
+            "foto-antiga",
+            "aquarela-gasta"
+          ],
+          "description": "Estilo visual do handout (padrão bico-de-pena)."
+        },
+        "proporcao": {
+          "type": "string",
+          "enum": [
+            "1:1",
+            "4:3",
+            "3:4",
+            "16:9",
+            "9:16"
+          ],
+          "description": "Proporção da imagem (padrão 1:1)."
+        },
+        "campo": {
+          "type": "string",
+          "description": "Rótulo ou layerId do campo de imagem a preencher/substituir."
+        },
+        "layerId": {
+          "type": "string",
+          "description": "Id da camada de imagem existente para recriar/substituir."
+        },
+        "novaCamada": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "onde": {
+                  "type": "string",
+                  "description": "Posição na página (centro, topo, canto-sup-dir, livre…)."
+                },
+                "tamanho": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0.03,
+                      "maximum": 1
+                    }
+                  ],
+                  "description": "Lado maior: pequeno, medio, grande ou fração 0,03..1."
+                },
+                "xRel": {
+                  "type": "number",
+                  "description": "Posição X em fração 0..1 da página."
+                },
+                "yRel": {
+                  "type": "number",
+                  "description": "Posição Y em fração 0..1 da página."
+                },
+                "larguraRel": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1,
+                  "description": "Largura em fração 0..1 da página."
+                },
+                "alturaRel": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1,
+                  "description": "Altura em fração 0..1 da página."
+                },
+                "rotacao": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360,
+                  "description": "Rotação em graus (-360 a 360)."
+                },
+                "moldura": {
+                  "type": "string",
+                  "enum": [
+                    "nenhuma",
+                    "polaroide",
+                    "serrilhada"
+                  ],
+                  "description": "Moldura opcional em volta da imagem."
+                },
+                "presa": {
+                  "type": "string",
+                  "enum": [
+                    "nenhuma",
+                    "fita",
+                    "clipe",
+                    "cantoneiras",
+                    "alfinete"
+                  ],
+                  "description": "Fixação opcional (fita, clipe, alfinete…)."
+                },
+                "nome": {
+                  "type": "string",
+                  "description": "Nome da nova camada."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "true ou objeto de posição para criar nova camada de imagem."
+        },
+        "onde": {
+          "type": "string",
+          "description": "Posição na página (centro, topo, canto-sup-dir, livre…)."
+        },
+        "tamanho": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number",
+              "minimum": 0.03,
+              "maximum": 1
+            }
+          ],
+          "description": "Lado maior: pequeno, medio, grande ou fração 0,03..1."
+        },
+        "rotacao": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Rotação em graus (-360 a 360)."
+        },
+        "moldura": {
+          "type": "string",
+          "enum": [
+            "nenhuma",
+            "polaroide",
+            "serrilhada"
+          ],
+          "description": "Moldura opcional em volta da imagem."
+        },
+        "presa": {
+          "type": "string",
+          "enum": [
+            "nenhuma",
+            "fita",
+            "clipe",
+            "cantoneiras",
+            "alfinete"
+          ],
+          "description": "Fixação opcional (fita, clipe, alfinete…)."
+        },
+        "nome": {
+          "type": "string",
+          "description": "Nome da camada criada ou atualizada."
+        },
+        "tintaNoPapel": {
+          "type": "boolean",
+          "description": "Remove fundo claro e funde no papel (padrão por estilo)."
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolve também a imagem atualizada do documento."
+        }
+      },
+      "required": [
+        "id",
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": false
+    }
+  },
+  {
     "nome": "atelie_imagem_definir",
     "descricao": "Define a imagem de um campo de imagem de um documento do Ateliê a partir de um arquivo (PNG, JPEG, WebP; até 15 MB). Detalhes: plataforma_guia ferramentas-atelie.",
     "esquema": {
@@ -1355,14 +1839,68 @@
           "type": "string",
           "description": "Rótulo ou layerId do campo de imagem (atelie_documento_ler)."
         },
+        "layerId": {
+          "type": "string",
+          "description": "Id da camada de imagem existente para substituir."
+        },
         "arquivo": {
           "type": "string",
           "description": "Caminho da imagem PNG, JPEG ou WebP no disco."
+        },
+        "tintaNoPapel": {
+          "type": "boolean",
+          "description": "Remove fundo claro e aplica multiply para fundir no papel."
+        },
+        "onde": {
+          "type": "string",
+          "description": "Posição na página ao inserir nova camada (centro, topo…)."
+        },
+        "tamanho": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number",
+              "minimum": 0.03,
+              "maximum": 1
+            }
+          ],
+          "description": "Lado maior: pequeno, medio, grande ou fração 0,03..1."
+        },
+        "rotacao": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Rotação em graus (-360 a 360)."
+        },
+        "moldura": {
+          "type": "string",
+          "enum": [
+            "nenhuma",
+            "polaroide",
+            "serrilhada"
+          ],
+          "description": "Moldura: nenhuma, polaroide ou serrilhada."
+        },
+        "presa": {
+          "type": "string",
+          "enum": [
+            "nenhuma",
+            "fita",
+            "clipe",
+            "cantoneiras",
+            "alfinete"
+          ],
+          "description": "Fixação: nenhuma, fita, clipe, cantoneiras ou alfinete."
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolve também a imagem atualizada do documento."
         }
       },
       "required": [
         "id",
-        "campo",
         "arquivo"
       ],
       "additionalProperties": false

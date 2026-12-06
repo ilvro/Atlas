@@ -53,45 +53,78 @@ Exemplo:
 
 ## atelie_documento_compor
 
-Monta um documento do zero, sem modelo, empilhando blocos editoriais sobre um papel da casa. A folha cresce ou a letra encolhe automaticamente para caber sem cortar texto. Use quando nenhum modelo de `atelie_modelos_listar` atender à cena — e evite repetir a mesma sequência de blocos em vários documentos.
+Monta um documento do zero, sem modelo, sobre um papel da casa — com fluxo vertical (`blocos`), página dupla de livro/diário aberto (`formato: "pagina-dupla"` com `esquerda` e `direita`), ou colagem/scrapbook livre (`itens` + `setas` em coordenadas `0..1`). Textos escuros já saem fundidos ao papel (`multiply`), e marcações inline (`==marca-texto==`, `((circulo))`, `__sublinhado__`, `~~riscado~~`, `[[[caixa]]]`, `##tarja##`, com cor opcional `[vermelho]`/`[amarelo]` ou `[uv]`) são convertidas automaticamente em marcas orgânicas.
 
 Parâmetros:
 
 - `nome` (obrigatório): nome do documento.
-- `blocos` (obrigatório): lista de 1 a 40 blocos.
-- `formato`: `A4` (padrão), `carta`, `bilhete`, `cartao`, `recibo`, `quadrado`, `tira`.
+- `blocos`: lista de 1 a 40 blocos verticais (obrigatório se não usar `esquerda`/`direita` nem `itens`).
+- `formato`: `A4` (padrão), `carta`, `bilhete`, `cartao`, `recibo`, `quadrado`, `tira`, `pagina-dupla` (`2200×1560`, papel padrão `caderno`, com sombra e vinco central de lombada).
 - `papel`: papel da casa (`oficio-branco`, `oficio-creme`, `papel-jornal`, `kraft`, `pergaminho`, `carta-pautada`, `caderno`, `quadriculado`, `milimetrado`, `almaco`, `telegrama`, `cartolina`, `papel-de-seda`, `papel-fotografico`, `papel-maquina`, `papel-carbono`, `planta-azul`, `papel-de-arroz`, `papelao`, `papel-de-fax`, `formulario-continuo`, `almaco-de-prova`, `papel-de-embrulho`, `papel-timbrado-bancario`, `papel-de-recibo`).
 - `idade`: `novo`, `usado` (padrão), `antigo`.
-- `fonte`: `maquina` (padrão), `maquina-antiga`, `mono`, `manuscrita`, `caligrafia`, `impressa-antiga`, `jornal`, `serifada`, `gotica`, `estencil`, `cartaz`, `tela`, `moderna`, `codigo-de-barras`.
+- `fonte`: `maquina` (padrão), `maquina-antiga`, `mono`, `manuscrita`, `marcador`, `caligrafia`, `impressa-antiga`, `jornal`, `serifada`, `gotica`, `estencil`, `cartaz`, `tela`, `moderna`, `codigo-de-barras`.
 - `tinta`: cor padrão do texto em `#rrggbb`.
+- `moldura`: moldura de página integrada com ajuste automático das margens (`vitoriana`, `vitoriana-2`, `vitoriana-3`, `medieval`, `medieval-2`, `diploma`, `diploma-2`, `art-deco`, `art-deco-2`, `fio-duplo`, `cantos-cortados`, ou id `casa-moldura-*`).
+- `marcaDagua`: string (id de elemento ou texto) ou `{ elemento?, texto?, opacidade?, rotacao?, tamanho?, cor? }` centralizada em baixa opacidade atrás do texto.
+- `esquerda` / `direita`: listas de blocos para `formato: "pagina-dupla"`; `capa: true` adiciona borda escura de capa ao redor.
+- `itens`: lista de peças posicionadas livremente (`x`, `y`, `largura`, `altura?` em fração `0..1`, `rotacao?`) de tipo `texto`, `nota`, `foto`, `ilustracao`, `elemento`, `carimbo` (aceita `moldura`, `presa`, `tintaNoPapel: true`).
+- `setas`: lista `{ de, para, cor?, mao? }` (por índice ou `id` de `itens`) desenhando setas curvas à mão entre itens da colagem.
 - `categoria`, `tags`, `textoUV`, `acabamento`, `anotacoes`, `ver`: mesmos parâmetros de `atelie_documento_criar`.
 
 ### Tipos de bloco (`blocos[].tipo`)
 
 - `timbre`: `{ tipo: "timbre", texto, subtitulo?, emblema?, fonte?, cor? }` (`emblema` é um id de `atelie_elementos_listar`).
 - `titulo`: `{ tipo: "titulo", texto, fonte?, tamanho?: "pequeno"|"medio"|"grande", alinhamento?: "esquerda"|"centro"|"direita", cor? }`.
-- `paragrafos`: `{ tipo: "paragrafos", texto? | textos?: string[], campo?, fonte?, tamanho?, alinhamento?, cor? }`.
+- `titulo-circulado`: `{ tipo: "titulo-circulado", texto, marca?: "circulo"|"sublinhado"|"caixa", nota?, subtitulo?, fonte?, cor?, corDaMarca? }`.
+- `paragrafos`: `{ tipo: "paragrafos", texto? | textos?: string[], campo?, fonte?, tamanho?, alinhamento?, cor?, textoRico?: boolean }`.
 - `formulario`: `{ tipo: "formulario", pares: [{ rotulo, valor }], colunas?: 1|2, fonte?, cor? }`.
-- `tabela`: `{ tipo: "tabela", colunas: [{ titulo, largura?, alinhar? }], linhas: string[][], total?, fonte?, cor? }`.
+- `tabela`: `{ tipo: "tabela", colunas: [{ titulo, largura?, alinhar? }], linhas: string[][], zebrada?: boolean, total?, fonte?, cor? }`.
 - `assinatura`: `{ tipo: "assinatura", nome, cargo?, data?, assinado?, fonte?, cor? }`.
-- `foto` / `ilustracao`: `{ tipo: "foto"|"ilustracao", imagem?: "<id da biblioteca>", legenda?, largura?: "pequeno"|"medio"|"grande"|"total", alinhamento? }`. Nunca use uma imagem genérica incoerente com a cena — se não houver imagem adequada, omita `imagem` e use `atelie_imagem_definir` depois ou dispense o bloco.
+- `assinaturas`: `{ tipo: "assinaturas", itens: [{ nome?, cargo?, assinado?, rotulo?, valor?, vazio?, cor?, fonte? }], colunas?: 2|3 }` (ideal para contratos com múltiplos sócios ou espaços em branco para assinar em mesa).
+- `lado-a-lado`: `{ tipo: "lado-a-lado", esquerda: bloco | bloco[], direita: bloco | bloco[], proporcao?: [number, number], espaco?: number }`.
+- `foto` / `ilustracao`: `{ tipo: "foto"|"ilustracao", imagem?: "<id da biblioteca>", legenda?, largura?: "pequeno"|"medio"|"grande"|"total", alinhamento? }`. Nunca use uma imagem genérica incoerente com a cena — para diagramas ou arte sob medida, use `atelie_desenho_acrescentar` ou `atelie_ilustracao_gerar`.
 - `separador`: `{ tipo: "separador", estilo?: "linha"|"dupla"|"pontilhada"|"ornamento"|"espaco", texto? }`.
 - `rodape-codigo`: `{ tipo: "rodape-codigo", texto?, codigo? }` (`codigo` sai em código de barras).
 
 Exemplo:
 ```json
 {
-  "nome": "Recibo · Depósito 19",
-  "formato": "recibo",
-  "papel": "papel-de-recibo",
-  "fonte": "maquina-antiga",
-  "blocos": [
-    { "tipo": "timbre", "texto": "ARMAZÉM PORTO VELHO", "subtitulo": "Cais 4 · Docas Sul" },
-    { "tipo": "formulario", "colunas": 2, "pares": [{ "rotulo": "Data", "valor": "03/11/1994" }, { "rotulo": "Box", "valor": "19-B" }] },
-    { "tipo": "tabela", "colunas": [{ "titulo": "Volume" }, { "titulo": "Peso" }], "linhas": [["Caixa lacrada (chumbo)", "42 kg"]], "total": "PAGO EM ESPÉCIE — Cr$ 180.000" },
-    { "tipo": "rodape-codigo", "codigo": "DOC-19B-94", "texto": "Via do portador · Conferido às 02:14" }
+  "nome": "Diário · Páginas 14 e 15",
+  "formato": "pagina-dupla",
+  "papel": "caderno",
+  "idade": "antigo",
+  "fonte": "manuscrita",
+  "capa": true,
+  "esquerda": [
+    { "tipo": "titulo-circulado", "texto": "DIA 4 — O CÂNION", "cor": "#8b1a1a" },
+    { "tipo": "paragrafos", "texto": "A sombra do gnômon ==encolheu antes do meio-dia==. Não respondam às ((batidas)) vindas do paredão." }
   ],
-  "acabamento": { "envelhecimento": "usado", "silhueta": "picote" },
+  "direita": [
+    { "tipo": "tabela", "zebrada": true, "colunas": [{ "titulo": "Marca" }, { "titulo": "Distância" }], "linhas": [["Poço seco", "2 dias"], ["Paredão dos Reis", "4 dias"]] }
+  ],
+  "acabamento": { "envelhecimento": "caderno-campo" },
+  "ver": true
+}
+```
+
+## atelie_documento_verso
+
+Cria ou substitui o verso de um documento existente, vinculando frente e verso bidirecionalmente (`lado: "verso"` em `atelie_documento_ver` e virada de página no leitor/Tabletop). Pode criar o verso a partir de um `modelo` + `campos`, de composição livre (`blocos`, `esquerda`/`direita`, `itens`), ou aproveitando o papel da frente apenas com `acabamento`, `anotacoes` e/ou `textoUV`.
+
+Parâmetros:
+
+- `id` (obrigatório): id do documento da frente.
+- `nome`: nome opcional do verso (padrão `"<nome da frente> (verso)"`).
+- `modelo` + `campos` + `variar?`: instancia um modelo para o verso (não combine com `blocos`/`itens`).
+- `blocos` / `esquerda` / `direita` / `itens` / `setas` / `formato` / `papel` / `idade` / `fonte` / `tinta` / `moldura` / `marcaDagua`: compõe o verso do zero.
+- `textoUV`, `acabamento`, `anotacoes`, `ver`: opcionais.
+
+Exemplo:
+```json
+{
+  "id": "3f1c0b2e-0000-4000-8000-000000000000",
+  "anotacoes": [{ "texto": "Não confie em Yusuf — F.", "mao": "lapis", "onde": "centro" }],
+  "textoUV": "A porta só abre na sombra do eclipse.",
   "ver": true
 }
 ```
@@ -161,7 +194,7 @@ Parâmetros:
 - `id` (obrigatório): id do documento.
 - `papel`: nome do papel da casa (ex.: `"oficio-creme"`, `"pergaminho"`, `"kraft"`, `"papel-jornal"`, `"caderno"`). Só vale onde há papel da casa.
 - `idade`: `novo`, `usado`, `antigo`.
-- `envelhecimento`: `novo`, `usado`, `antigo`, `arquivo-morto`, `queimado`, `molhado`, `ensanguentado`, `destruido`, ou `nenhum` (remove).
+- `envelhecimento`: `novo`, `usado`, `antigo`, `arquivo-morto`, `queimado`, `molhado`, `ensanguentado`, `destruido`, `pergaminho-secular`, `caderno-campo`, `manchado-tinta`, `sangue-borda`, ou `nenhum` (remove).
 - `intensidade`: `0` a `1.5` (padrão `1`).
 - `silhueta`: `rasgado-topo`, `rasgado-bordas`, `queimado`, `recorte-tesoura`, `picote`, `deckle`, `canto-arrancado`, `meia-folha`, ou `nenhuma` (remove).
 - `semente`: inteiro para reproduzir exatamente o mesmo desgaste.
@@ -314,21 +347,78 @@ Exemplo:
 }
 ```
 
+## atelie_desenho_acrescentar
+
+Desenha conteúdo gráfico sob medida diretamente sobre o documento:
+1. **`tipo: "svg"`**: recebe um `<svg viewBox="...">...</svg>` autocontido (estritamente sanitizado, sem scripts/URLs externas), rasteriza em alta nitidez e funde ao papel com estilo de tinta (`tinta`, `sepia`, `lapis`, `carvao`, `vermelho` ou `limpo`) e tremor manual opcional (`tremor: true`). Ideal para diagramas astronômicos/geométricos (eclipse, gnômon), gráficos científicos, símbolos/sigilos rituais, mecanismos e mapas esquemáticos.
+2. **`tipo: "tracos"`**: cria camadas nativas de pincel (`pen`, `pencil`, `chalk`, `drybrush`, `marker`, `nib`) com primitivas em coordenadas relativas `0..1`: `livre` (`pontos`/`tracos`), `seta` (`de`, `para`, `curvatura?`), `circulo` (`centro`, `raioX`, `raioY?`, `voltas?`), `x` (`centro`, `raio`), `contagem` (`x`, `y`, `quantidade`, `altura?` — marcas `||||/`), e `linha` (`de`, `para`, `pontilhada?`). Aceita `luz: "uv"` para desenhos visíveis só sob luz negra!
+
+Parâmetros:
+
+- `id` (obrigatório): id do documento.
+- `tipo` (obrigatório): `"svg"` ou `"tracos"`.
+- Para `svg`: `svg`, `estilo` (`tinta` padrão, `sepia`, `lapis`, `carvao`, `vermelho`, `limpo`), `cor`, `tremor` (booleano), `campo`/`layerId` (substituição) ou `onde`/`tamanho`/`xRel`/`yRel`/`larguraRel`/`alturaRel`/`rotacao`/`opacidade`/`moldura`/`presa`/`nome`/`luz`.
+- Para `tracos`: `tracos` (lista de 1 a 40 objetos com `tipo`, coordenadas e `ponta`/`cor`/`espessura`/`opacidade`/`grao`/`luz`).
+- `semente`, `ver`: opcionais.
+
+Exemplo:
+```json
+{
+  "id": "3f1c0b2e-0000-4000-8000-000000000000",
+  "tipo": "tracos",
+  "tracos": [
+    { "tipo": "circulo", "centro": [0.62, 0.34], "raioX": 0.08, "ponta": "pencil", "cor": "vermelho" },
+    { "tipo": "seta", "de": [0.75, 0.25], "para": [0.66, 0.31], "ponta": "pencil", "cor": "vermelho" },
+    { "tipo": "contagem", "x": 0.14, "y": 0.78, "quantidade": 7, "ponta": "chalk", "cor": "carvao" }
+  ],
+  "ver": true
+}
+```
+
+## atelie_ilustracao_gerar
+
+Gera uma ilustração figurativa ou mapa sob medida via API de imagem configurada no `.env` (`GEMINI_API_KEY`), salva em cache local (`Atlas/.ponte/arte/`) e insere no documento — podendo preencher um `campo`, **recriar/substituir** uma camada existente (`layerId`) se o resultado não ficar bom, ou criar uma `novaCamada` já fundida ao papel (`tintaNoPapel: true` remove o fundo claro e aplica `multiply`). Se `GEMINI_API_KEY` não estiver configurada, a ferramenta informa como ativá-la e sugere `atelie_desenho_acrescentar` como alternativa sem API externa.
+
+Parâmetros:
+
+- `id` (obrigatório): id do documento.
+- `prompt` (obrigatório): descrição clara e específica da arte (em inglês ou português; o preset de estilo completa o acabamento e pede fundo branco limpo).
+- `estilo`: `bico-de-pena` (padrão), `mapa-pergaminho`, `diagrama-tecnico`, `gravura-antiga`, `rabisco-lapis`, `foto-antiga` (`tintaNoPapel: false` por padrão), `aquarela-gasta`.
+- `proporcao`: `1:1` (padrão), `4:3`, `3:4`, `16:9`, `9:16`.
+- Alvo (passe no máximo um): `campo` (rótulo do campo de imagem), `layerId` (recria/substitui uma camada existente mantendo caixa/rotação) ou `novaCamada` (padrão se omitido, usando `onde`, `tamanho`, `rotacao`, `moldura`, `presa`, `nome`).
+- `tintaNoPapel`: booleano (sobrescreve o padrão do estilo; `true` funde o desenho diretamente no pergaminho).
+- `ver`: `true` devolve a imagem do documento pronto para conferir (e recriar via `layerId` se necessário).
+
+Exemplo:
+```json
+{
+  "id": "3f1c0b2e-0000-4000-8000-000000000000",
+  "prompt": "Hand-drawn desert expedition map showing a northern canyon, a stone gnomon sundial, and a cliffside doorway facing west",
+  "estilo": "mapa-pergaminho",
+  "proporcao": "4:3",
+  "campo": "Mapa",
+  "tintaNoPapel": true,
+  "ver": true
+}
+```
+
 ## atelie_imagem_definir
 
-Define a imagem de um campo de imagem (por exemplo `"Ilustração"` ou `"Mapa"`) de um documento do Ateliê a partir de um arquivo no disco e arquiva o documento. A imagem nunca passa pelo contexto: a ferramenta lê o arquivo e o envia ao Ateliê.
+Define ou substitui uma imagem num documento do Ateliê a partir de um arquivo no disco (PNG, JPEG ou WebP de até 15 MB) — num `campo`, numa camada específica (`layerId`) ou como nova camada (`onde`/`tamanho`/`rotacao`/`moldura`/`presa`) — com opção `tintaNoPapel: true` para remover fundo claro e fundir o traço ao papel em `multiply`.
 
 Parâmetros:
 
 - `id` (obrigatório): id do documento (de `atelie_documentos_listar` ou `atelie_documento_criar`).
-- `campo` (obrigatório): rótulo do campo de imagem (sem diferenciar maiúsculas e acentos) ou `layerId`. Os campos de imagem vêm em `camposDeImagem` de `atelie_documento_ler`; campo inexistente dá erro com a lista.
-- `arquivo` (obrigatório): caminho absoluto ou com `~` de um PNG, JPEG ou WebP de até 15 MB (o formato é conferido pelos bytes, não pela extensão).
-
-Como usar: passe o caminho de um arquivo que já está no disco, ou o de um anexo que o cliente salvou. Se não houver imagem adequada (nem caminho local), deixe o campo vazio (ou remova o placeholder com `atelie_camadas_remover`), termine o documento e diga ao mestre o que falta.
+- `arquivo` (obrigatório): caminho absoluto ou com `~` de um PNG, JPEG ou WebP de até 15 MB.
+- `campo`: rótulo do campo de imagem (ou omita e passe `layerId` ou posicionamento de nova camada).
+- `layerId`: id de uma camada de imagem existente para substituir preservando a posição.
+- `tintaNoPapel`: `true` remove fundo branco/claro e mescla em `multiply`.
+- `onde`, `tamanho`, `rotacao`, `moldura`, `presa`: posicionamento e fixação ao inserir nova camada.
+- `ver`: `true` devolve também a imagem atualizada do documento.
 
 Exemplo:
 ```json
-{ "id": "3f1c0b2e-0000-4000-8000-000000000000", "campo": "Ilustração", "arquivo": "~/Downloads/retrato.png" }
+{ "id": "3f1c0b2e-0000-4000-8000-000000000000", "campo": "Ilustração", "arquivo": "~/Downloads/esboco.png", "tintaNoPapel": true, "ver": true }
 ```
 
 ## atelie_documento_ver

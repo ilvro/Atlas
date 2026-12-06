@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ferramentasDeEscrita } from '../../src/app/ponte-escrita.ts';
 import { ferramentasDeLeitura } from '../../src/app/ponte-leitura.ts';
-import { DESCRICAO_ARQUIVO_IMAGENS, ESQUEMA_ARQUIVO_IMAGENS, DESCRICAO_IMAGEM_DEFINIR, DESCRICAO_PRESET_ABRIR, ESQUEMA_IMAGEM_DEFINIR, ESQUEMA_PRESET_ABRIR, ESQUEMA_PRESET_ADICIONAR, ESQUEMA_PRESET_LER } from './mcp.ts';
+import { DESCRICAO_ARQUIVO_IMAGENS, ESQUEMA_ARQUIVO_IMAGENS, DESCRICAO_IMAGEM_DEFINIR, DESCRICAO_ILUSTRACAO_GERAR, DESCRICAO_PRESET_ABRIR, ESQUEMA_IMAGEM_DEFINIR, ESQUEMA_ILUSTRACAO_GERAR, ESQUEMA_PRESET_ABRIR, ESQUEMA_PRESET_ADICIONAR, ESQUEMA_PRESET_LER } from './mcp.ts';
 import { DESCRICAO_ORDEM2_CONSULTAR, ESQUEMA_ORDEM2_CONSULTAR } from './ordem2.ts';
 
 export const APPS_CONHECIDOS = ['atlas', 'mesa', 'ficha', 'atelie', 'jukebox'];
@@ -38,6 +38,13 @@ export const FERRAMENTAS_LOCAIS_CATALOGO: ItemCatalogoBase[] = [
     nome: 'atelie_imagem_definir',
     descricao: DESCRICAO_IMAGEM_DEFINIR,
     esquema: ESQUEMA_IMAGEM_DEFINIR as Record<string, unknown>,
+    app: 'atelie',
+    anotacoes: { destrutiva: false },
+  },
+  {
+    nome: 'atelie_ilustracao_gerar',
+    descricao: DESCRICAO_ILUSTRACAO_GERAR,
+    esquema: ESQUEMA_ILUSTRACAO_GERAR as Record<string, unknown>,
     app: 'atelie',
     anotacoes: { destrutiva: false },
   },

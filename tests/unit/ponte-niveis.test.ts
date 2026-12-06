@@ -41,14 +41,14 @@ test('SEMPRE: 26 nomes únicos; todos existem no catálogo-base ou são locais',
   for (const n of SEMPRE) assert.ok(nomes.has(n) || n === 'ponte_estado' || n === 'plataforma_guia', `${n} não existe no catálogo-base`);
 });
 
-test('tools/list: as 26 SEMPRE mais as 3 locais novas, nada além, e abaixo de 24.000 bytes', async () => {
+test('tools/list: as 26 SEMPRE mais as 3 locais novas, nada além, e abaixo de 26.000 bytes', async () => {
   const mcp = await mcpComBase();
   try {
     const { tools } = await mcp.client.listTools();
     assert.deepEqual(tools.map(t => t.name).sort(), [...new Set([...LOCAIS, ...SEMPRE])].sort());
     assert.equal(tools.length, 29);
     const bytes = Buffer.byteLength(JSON.stringify(tools));
-    assert.ok(bytes < 24_000, `tools/list tem ${bytes} bytes`);
+    assert.ok(bytes < 26_000, `tools/list tem ${bytes} bytes`);
   } finally { await mcp.fechar(); }
 });
 
@@ -66,13 +66,19 @@ test('o índice de plataforma_ferramentas traz toda ferramenta que não é SEMPR
   } finally { await mcp.fechar(); }
 });
 
-test('destrutivas sob demanda do catálogo-base são exatamente as 17 das Decisões', () => {
+test('destrutivas sob demanda do catálogo-base batem com as anotações declaradas', () => {
   const destrutivas = [...new Set(base
     .filter(f => !ehSempre(f.nome) && !FERRAMENTAS_INTERNAS_OCULTAS.includes(f.nome))
     .filter(f => ehDestrutiva(anotacoesDaFerramenta(f.nome, f.anotacoes)))
     .map(f => f.nome))].sort();
-  assert.deepEqual(destrutivas, ['atelie_documento_editar', 'atlas_ambiente', 'atlas_andares', 'atlas_arranjo', 'atlas_caminho', 'dossie_ficha_editar',
-    'dossie_ficha_remover', 'dossie_pasta_editar', 'dossie_pasta_remover', 'jukebox_efeito', 'jukebox_parar', 'jukebox_tocar', 'mesa_elenco', 'mesa_entidade_editar', 'mesa_sessao_editar', 'quadro_editar', 'quadro_remover']);
+  assert.deepEqual(destrutivas, [
+    'atelie_camadas_acrescentar', 'atelie_camadas_editar', 'atelie_camadas_remover',
+    'atelie_documento_acabar', 'atelie_documento_editar', 'atelie_documento_remover', 'atelie_texto_marcar',
+    'atlas_ambiente', 'atlas_andares', 'atlas_arranjo', 'atlas_caminho',
+    'dossie_ficha_editar', 'dossie_ficha_remover', 'dossie_pasta_editar', 'dossie_pasta_remover',
+    'jukebox_efeito', 'jukebox_parar', 'jukebox_tocar',
+    'mesa_elenco', 'mesa_entidade_editar', 'mesa_sessao_editar', 'quadro_editar', 'quadro_remover',
+  ]);
 });
 
 test('linhaDoIndice, indiceSobDemanda e sugerirNomes', () => {
