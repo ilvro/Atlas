@@ -4,10 +4,11 @@ import { validarMapa } from '../../src/domain/validacao.ts';
 import { ACERVO } from '../../src/procedural/acervo.ts';
 import { descreverReceita, receitaDe } from '../../src/procedural/receitas/index.ts';
 import { RECEITAS_DA_TUMBA } from '../../src/procedural/receitas/tumba.ts';
+import { RECEITAS_DOS_RASTROS } from '../../src/procedural/receitas/tumba-rastros.ts';
 import { Kit } from '../../scripts/exemplos/kit.ts';
 
 test('tumba: toda receita está no acervo, tem família e é determinística', () => {
-  for (const r of RECEITAS_DA_TUMBA) {
+  for (const r of [...RECEITAS_DA_TUMBA, ...RECEITAS_DOS_RASTROS]) {
     assert.ok(ACERVO.item(r.id), r.id); assert.ok(ACERVO.familiaDoItem(r.id), r.id);
     assert.deepEqual(descreverReceita(r.id, { seed: 7, params: {} }), descreverReceita(r.id, { seed: 7, params: {} }), r.id);
   }

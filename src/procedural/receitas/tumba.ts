@@ -8,8 +8,8 @@ import { BRONZE, ID, LATAO, MADEIRA, O, OURO, S, anel, arco, bloco, cilindro, de
 // Tumba no deserto: sarcófagos de pé, espelhos de latão, portas de pedra, painéis pintados e inscrições. Arenito claro e pintura em
 // ocre e azul-lápis; o ouro fica só nas peças de tesouro e nos sigilos. O `z` é moderado, como no resto do kit da antiguidade.
 
-const CALCARIO: Tons = { nanquim: '#2a2218', sombra: '#8a7a60', base: '#b4a284', meio: '#c8b798', luz: '#dccdb0', brilho: '#eee2ca' };
-const ARENITO: Tons = { nanquim: '#2a1c10', sombra: '#7e6646', base: '#a68c66', meio: '#bca27a', luz: '#d0b891', brilho: '#e6d2ae' };
+export const CALCARIO: Tons = { nanquim: '#2a2218', sombra: '#8a7a60', base: '#b4a284', meio: '#c8b798', luz: '#dccdb0', brilho: '#eee2ca' };
+export const ARENITO: Tons = { nanquim: '#2a1c10', sombra: '#7e6646', base: '#a68c66', meio: '#bca27a', luz: '#d0b891', brilho: '#e6d2ae' };
 const FERRUGEM: Tons = { nanquim: '#1c120c', sombra: '#4a3628', base: '#6a503c', meio: '#7e634a', luz: '#967a5e', brilho: '#b09878' };
 const LINHO: Tons = { nanquim: '#1e170f', sombra: '#5e4e38', base: '#86735a', meio: '#9c8a6e', luz: '#b4a286', brilho: '#cdbd9f' };
 const AZUL = '#27498c', OCRE = '#b0702a', OCRE_ESCURO = '#7c481c', TINTA = '#1e1612', CREME = '#e6d8b8', PRETO = '#0b0908', AREIA = '#c8b184';
@@ -43,7 +43,7 @@ function escrever(ps: Parte[], f: Quadro, texto: string, x: number, y: number, a
 }
 
 /** Um dos símbolos dourados das Horas: 0 sol nascente, 1 balança, 2 espelho, 3 tabuleta, 4 ampulheta, 5 olho, 6 barca, 7 coroa do eclipse. */
-function sigilo(ps: Parte[], f: Quadro, tipo: number, s: number, cor: string, z: number, extra: Partial<Parte> = {}): void {
+export function sigilo(ps: Parte[], f: Quadro, tipo: number, s: number, cor: string, z: number, extra: Partial<Parte> = {}): void {
   const e: Partial<Parte> = { ...O, detalhe: 2, ...extra }, k = s / 2, t = (pts: number[], w = 0.16) => ps.push(tira(em(f, pts.map(v => v * k)), k * w, cor, z, e));
   const roda = (x: number, y: number, rr: number) => t(anel(x, y, rr, rr, 16));
   switch (((tipo % 8) + 8) % 8) {
@@ -99,7 +99,7 @@ function sarcofagoDePe(seed: number, estado: number, oficio: number): Parte[] {
 }
 
 /** O desenho do ofício (12 tipos): remo, cântaro, foice, pão, cálamo, harpa, tear, martelo, leque, lança, chave e estrela. */
-function desenhoDoOficio(ps: Parte[], tipo: number, x: number, y: number, s: number, z: number): void {
+export function desenhoDoOficio(ps: Parte[], tipo: number, x: number, y: number, s: number, z: number): void {
   const k = s / 2, f = quadro(x, y), c = tipo % 2 ? AZUL : OCRE_ESCURO, t = (p: number[], w = 0.2) => ps.push(tira(em(f, p.map(v => v * k)), k * w, c, z, { ...O, detalhe: 2 })), e = (u: number, v: number, w: number, h: number) => ps.push(elipse(x + u * k, y + v * k, w * k, h * k, c, z, { ...O, detalhe: 2 }));
   switch (tipo % 12) {
     case 0: t([-0.8, 0.8, 0.4, -0.4]); e(0.6, -0.6, 0.6, 0.6); break;
@@ -526,8 +526,8 @@ export const RECEITAS_DA_TUMBA: Receita[] = [
   { id: 'boca-de-duto', nome: 'Boca de duto ou túnel', categoria: 'decoracao', tipo: 'piso', funcoes: FN, ...T, tags: ['buraco', 'duto', 'tunel', 'passagem', 'poco', 'tumba', 'rasteira'], pegada: [0.9, 0.9], altura: 0.12,
     campos: [campo('tamanho', 'Diâmetro (m)', 0.6, 0.4, 2.4, 0.1), campo('cavado', 'Cavado à mão (0 ou 1)', 0, 0, 1, 1)], gerar: p => { const D = num(p, 'tamanho', 0.6, 0.4, 2.4), c = i(p, 'cavado', 0, 1) === 1, P = D * (c ? 1.9 : 1.5); return piso([P, P], bocaNoChao(p.seed, D, c)); } },
   { id: 'areia-escorrendo', nome: 'Areia escorrendo do teto', categoria: 'decoracao', tipo: 'piso', funcoes: FN, ...T, tags: ['areia', 'escorrendo', 'teto', 'duto', 'armadilha', 'tumba', 'rasteira'], pegada: [2.8, 2.8], altura: 0.6, gerar: p => piso([2.8, 2.8], areiaEscorrendo(p.seed)) },
-  { id: 'velas-de-chao', nome: 'Velas em castiçais de chão', categoria: 'lareira-e-luz', tipo: 'piso', funcoes: FN, ...T, tags: ['velas', 'castical', 'chao', 'cera', 'luz', 'tumba'], pegada: [0.8, 0.8], altura: 0.5, campos: [campo('acesa', 'Acesas (0 ou 1)', 1, 0, 1, 1)],
-    luz: (p): LuzDeReceita | null => (p.acesa === 0 ? null : { preset: 'vela', raio: 3.5, cor: '#ffcf8a', intensidade: 0.7, power: 'fire', flicker: 0.25 }), gerar: p => piso([0.8, 0.8], velasDeChao(p.seed, i(p, 'acesa', 1, 1) === 1)) },
+  { id: 'velas-de-chao', nome: 'Velas em castiçais de chão', categoria: 'lareira-e-luz', tipo: 'piso', funcoes: FN, ...T, tags: ['velas', 'castical', 'chao', 'cera', 'luz', 'tumba'], pegada: [0.8, 0.8], altura: 0.5, campos: [campo('acesa', 'Acesas, com luz própria (0 ou 1)', 1, 0, 1, 1), campo('chama', 'Só a chama, para luz à parte (0 ou 1)', 0, 0, 1, 1)],
+    luz: (p): LuzDeReceita | null => (p.acesa === 0 ? null : { preset: 'vela', raio: 3.5, cor: '#ffcf8a', intensidade: 0.7, power: 'fire', flicker: 0.25 }), gerar: p => piso([0.8, 0.8], velasDeChao(p.seed, i(p, 'acesa', 1, 1) === 1 || i(p, 'chama', 0, 1) === 1)) },
   { id: 'pilar-de-tumba', nome: 'Pilar de tumba', categoria: 'decoracao', tipo: 'piso', funcoes: FN, ...T, tags: ['pilar', 'coluna', 'arenito', 'pintado', 'tumba', 'egito'], pegada: [1.5, 1.5], altura: 3, gerar: p => piso([1.5, 1.5], pilar(p.seed)) },
   { id: 'entalhe-no-chao', nome: 'Entalhe no chão', categoria: 'tapetes', tipo: 'piso', funcoes: FN, ...T, tags: ['entalhe', 'simbolo', 'sulco', 'ritual', 'tumba', 'rasteira'], pegada: [4, 4], altura: 0.01,
     campos: [campo('tamanho', 'Diâmetro (m)', 4, 0.5, 12, 0.5), campo('gasto', 'Desgaste (0 a 1)', 0.5, 0, 1, 0.1)], gerar: p => { const D = num(p, 'tamanho', 4, 0.5, 12); return piso([D, D], entalheNoChao(p.seed, D, entalheDe(p.params) ?? CRUZ, num(p, 'gasto', 0.5, 0, 1))); } },

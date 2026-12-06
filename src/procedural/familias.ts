@@ -227,6 +227,13 @@ export const FAMILIAS: readonly Familia[] = [
   f('religiao', 'velas-de-chao', 'Velas de chão', ['velas-de-chao'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'mural-de-tumba', 'Mural e inscrição', ['painel-pintado', 'inscricao-na-parede', 'selo-dourado', 'placa-raspada'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'tocha-de-tumba', 'Tocha de tumba', ['tocha-de-tumba'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'archote', 'Archote', ['archote'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'rastros-de-tumba', 'Rastros e riscos', ['pegadas-no-po', 'marcas-de-arrasto', 'arranhoes', 'riscos-de-contagem', 'chao-gasto'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'oferendas-de-tumba', 'Oferendas e restos', ['mesa-de-oferenda', 'potes-quebrados', 'vasos-canopos', 'nicho-com-urnas', 'incensario-tombado', 'animal-sacrificado', 'banco-de-tumba'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'oficina-de-tumba', 'Enigma e oficina', ['altar-de-encaixes', 'registro-de-nomes', 'espelho-caido', 'trilho-circular', 'potes-de-pigmento', 'apetrechos-de-escavador'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'coluna-de-papiro', 'Coluna de papiro', ['coluna-de-papiro', 'tambores-de-coluna'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'piso-pintado-de-tumba', 'Piso pintado', ['faixa-de-procissao', 'friso-de-piso'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'relevo-raspado', 'Relevo raspado', ['relevo-raspado'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   // Ofício e guerra
   f('oficio', 'forja', 'Forja', ['bigorna', 'fornalha', 'pedra-de-amolar', 'tina-de-agua'], { generos: ['fantasia'] }),
   f('oficio', 'tear', 'Fiação e moagem', ['roca-de-fiar', 'tear', 'tear-vertical', 'tear-de-chao', 'mo'], { generos: ['fantasia', 'antiguidade', 'deserto'] }),
