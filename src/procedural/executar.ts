@@ -1,5 +1,5 @@
 import { MARGEM_SOMBRA, assarComodo, assarDescricao, assarObjeto, assarTerreno, type Assado, type EntradaDeTerreno, type EntradaDoComodo } from './assar.ts';
-import { assarTelhado, type EntradaDoTelhado } from './assar-telhado.ts';
+import { assarTelhado, type EntradaDoTelhado, type FaixaDoTelhado } from './assar-telhado.ts';
 import { contextoDe, criarTela } from './canvas.ts';
 import { assarEscarpa, type EntradaDeEscarpa } from './escarpa.ts';
 import type { SpriteDaPeca } from '../domain/sprite.ts';
@@ -28,7 +28,7 @@ export type PedidoDeBake =
   /** Um detalhe de telhado (chaminé, cruz, sino…) assado como objeto, centrado em (0, 0). */
   | { tipo: 'detalhe-de-telhado'; detalhe: DetalheDeTelhado; cobertura: string; seed: number; res: number; estilo: IdDoEstilo; pixel?: OpcoesDoPixel }
   /** O telhado inteiro de um edifício (cobertura, acabamento, detalhes, cor e normal/AO). */
-  | { tipo: 'telhado'; entrada: EntradaDoTelhado; res: number; estilo: IdDoEstilo };
+  | { tipo: 'telhado'; entrada: EntradaDoTelhado; res: number; estilo: IdDoEstilo; /** Já amostrado em faixas por vários workers (o baker cuida disso). */ faixas?: FaixaDoTelhado[] };
 
 export interface ResultadoDeBake {
   bitmap: ImageBitmap;
@@ -66,7 +66,7 @@ export async function executarBake(p: PedidoDeBake): Promise<ResultadoDeBake> {
         : p.tipo === 'escarpa'
           ? assarEscarpa(p.entrada, p.res, estilo)
           : p.tipo === 'telhado'
-            ? assarTelhado(p.entrada, p.res, estilo)
+            ? assarTelhado(p.entrada, p.res, estilo, p.faixas)
             : assarTerreno(p.entrada, p.res, estilo);
   return paraBitmap(a);
 }

@@ -6,10 +6,15 @@ import {
   type ResultadoComExtras,
 } from './cache-de-assados.ts';
 
+import { amostrarFaixa, type EntradaDoTelhado } from './assar-telhado.ts';
+import type { IdDoEstilo } from './estilos/index.ts';
+
 interface Mensagem {
   id: number;
   pedido: PedidoDeBake;
   cacheChave?: string;
+  /** Em vez de um desenho: amostra só uma faixa de um telhado e devolve os buffers. */
+  faixa?: { entrada: EntradaDoTelhado; res: number; estilo: IdDoEstilo; de: number; ate: number };
 }
 
 async function clonarResultado(r: ResultadoComExtras): Promise<ResultadoComExtras | null> {
@@ -74,6 +79,16 @@ async function gravarEmSegundoPlano(chave: string, copia: ResultadoComExtras): P
 self.onmessage = async (e: MessageEvent<Mensagem>) => {
   const { id, pedido, cacheChave } = e.data;
   const t0 = performance.now();
+  if (e.data.faixa) {
+    const { entrada, res, estilo, de, ate } = e.data.faixa;
+    try {
+      const resultado = amostrarFaixa(entrada, res, estilo, [de, ate]);
+      (self as unknown as Worker).postMessage({ id, ok: true, resultado, ms: performance.now() - t0 }, [resultado.cor, resultado.normal, resultado.especular].filter((b): b is ArrayBuffer => !!b));
+    } catch (erro) {
+      (self as unknown as Worker).postMessage({ id, ok: false, erro: erro instanceof Error ? erro.message : String(erro), ms: performance.now() - t0 });
+    }
+    return;
+  }
   try {
     const r = (await executarBake(pedido)) as ResultadoComExtras;
     const ms = performance.now() - t0;

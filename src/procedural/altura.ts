@@ -175,7 +175,8 @@ export function desenharAlturaDasPartes(ctx: Contexto, partes: readonly Parte[],
     if (parteEscreveEmissao(p)) {
       const alfa = p.alfa ?? 1;
       if (alfa <= 0) continue;
-      if (p.desfoque && 'canvas' in ctx && typeof ctx.getImageData === 'function' && typeof ctx.putImageData === 'function' && typeof ctx.getTransform === 'function') {
+      // Grão de poeira (desfoque de um pixel): a máscara desfocada não se distingue da dura, e cada uma custava uma leitura da GPU.
+      if (p.desfoque && p.desfoque * op.res >= 1.6 && 'canvas' in ctx && typeof ctx.getImageData === 'function' && typeof ctx.putImageData === 'function' && typeof ctx.getTransform === 'function') {
         // Só a janela da parte (com a sobra do desfoque): ler e desfocar a tela inteira a cada grão de poeira custava segundos por objeto.
         const sigma = Math.max(0.5, p.desfoque * op.res), m = ctx.getTransform(), b = caixaDe(p), sobra = Math.ceil(sigma * 3) + 1;
         const xs = [b.x, b.x + b.w].flatMap(x => [b.y, b.y + b.h].map(y => m.a * x + m.c * y + m.e)), ys = [b.x, b.x + b.w].flatMap(x => [b.y, b.y + b.h].map(y => m.b * x + m.d * y + m.f));
@@ -202,7 +203,7 @@ export function desenharAlturaDasPartes(ctx: Contexto, partes: readonly Parte[],
       }
       ctx.save();
       ctx.globalAlpha = 1;
-      if (p.desfoque && 'filter' in ctx) ctx.filter = `blur(${Math.max(0.5, p.desfoque * op.res).toFixed(2)}px)`;
+      if (p.desfoque && p.desfoque * op.res >= 1.6 && 'filter' in ctx) ctx.filter = `blur(${Math.max(0.5, p.desfoque * op.res).toFixed(2)}px)`;
       // Onde ainda não há nada, o brilho assenta no piso (0,5); depois soma a emissão no G.
       if ('globalCompositeOperation' in ctx) ctx.globalCompositeOperation = 'destination-over';
       ctx.fillStyle = canalR(PISO_NO_MAPA);

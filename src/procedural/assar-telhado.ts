@@ -647,7 +647,7 @@ export function amostrarTelhado(
   e: EntradaDoTelhado,
   res: number,
   estiloId: IdDoEstilo = 'illustrated',
-  opcoes: { semDetalhes?: boolean } = {},
+  opcoes: { semDetalhes?: boolean; /** Só as linhas de pixels [a, b) (fração 0 a 1 da altura): `cor`, `normal` e `especular` vêm com essas linhas apenas. */ faixa?: readonly [number, number] } = {},
 ): DadosDoTelhado {
   const trechosDom: Trecho[] = e.trechos.map(t => ({
     salas: [],
@@ -686,10 +686,12 @@ export function amostrarTelhado(
   const W = Math.max(1, Math.ceil((campo.caixa.x1 + margem - x0) * res));
   const H = Math.max(1, Math.ceil((campo.caixa.y1 + margem - y0) * res));
 
-  const cor = new Uint8ClampedArray(W * H * 4);
-  const normal = pixel ? null : new Uint8ClampedArray(W * H * 4);
+  const [py0, py1] = opcoes.faixa ? linhasDaFaixa(opcoes.faixa, H) : [0, H];
+  const total = W * (py1 - py0);
+  const cor = new Uint8ClampedArray(total * 4);
+  const normal = pixel ? null : new Uint8ClampedArray(total * 4);
   if (normal) {
-    for (let i = 0; i < W * H; i++) {
+    for (let i = 0; i < total; i++) {
       const k = i * 4;
       normal[k] = 128;
       normal[k + 1] = 128;
@@ -700,7 +702,7 @@ export function amostrarTelhado(
 
   const ctxs = e.trechos.map(prepararTrecho);
   const temEspecular = !pixel && ctxs.some(ct => (ct.material.especular ?? 0) > 0);
-  const especular = temEspecular ? new Uint8ClampedArray(W * H * 4) : null;
+  const especular = temEspecular ? new Uint8ClampedArray(total * 4) : null;
   const chamines = detalhes.filter(d => d.detalhe === 'chamine');
   const eps = Math.max(0.004, 0.75 / res);
   const inv2Eps = 1 / (2 * eps);
@@ -712,9 +714,9 @@ export function amostrarTelhado(
   const rgbOut: [number, number, number] = [0, 0, 0];
   const saidaDesgaste: SaidaDesgaste = { rgb: rgbOut, gx: 0, gy: 0, ao: 1 };
 
-  for (let py = 0; py < H; py++) {
+  for (let py = py0; py < py1; py++) {
     const my = y0 + (py + 0.5) / res;
-    const rowOff = py * W * 4;
+    const rowOff = (py - py0) * W * 4;
     for (let px = 0; px < W; px++) {
       const mx = x0 + (px + 0.5) / res;
       const a = campo.amostrar(mx, my);
@@ -974,7 +976,7 @@ export function amostrarTelhado(
     }
   }
 
-  if (!opcoes.semDetalhes && detalhes.length > 0) {
+  if (!opcoes.semDetalhes && !opcoes.faixa && detalhes.length > 0) {
     comporDetalhesPuro(cor, normal, W, H, x0, y0, res, detalhes, e.sol, pixel);
   }
 
@@ -1134,13 +1136,44 @@ function comporDetalhesNaTela(
   }
 }
 
+/** Uma faixa horizontal do telhado, amostrada à parte (em outro worker): só buffers, que se transferem. */
+export interface FaixaDoTelhado { cor: ArrayBuffer; normal: ArrayBuffer | null; especular: ArrayBuffer | null }
+
+const linhasDaFaixa = ([a, b]: readonly [number, number], H: number): [number, number] => [Math.round(a * H), Math.round(b * H)];
+
+export function amostrarFaixa(e: EntradaDoTelhado, res: number, estiloId: IdDoEstilo, faixa: readonly [number, number]): FaixaDoTelhado {
+  const d = amostrarTelhado(e, res, estiloId, { semDetalhes: true, faixa });
+  return { cor: d.cor.buffer as ArrayBuffer, normal: d.normal ? d.normal.buffer as ArrayBuffer : null, especular: d.especular ? d.especular.buffer as ArrayBuffer : null };
+}
+
+/** As faixas, na ordem e cobrindo de 0 a 1, viram os dados do telhado inteiro: os mesmos bytes de `amostrarTelhado` sem faixa. */
+export function juntarFaixas(e: EntradaDoTelhado, res: number, estiloId: IdDoEstilo, faixas: readonly FaixaDoTelhado[]): DadosDoTelhado {
+  const meta = amostrarTelhado(e, res, estiloId, { semDetalhes: true, faixa: [0, 0] }), n = meta.largura * meta.altura * 4;
+  const juntar = (campo: 'cor' | 'normal' | 'especular'): Uint8ClampedArray<ArrayBuffer> => {
+    const t = new Uint8ClampedArray(n); let o = 0;
+    for (const f of faixas) { const b = f[campo]; if (b) { t.set(new Uint8ClampedArray(b), o); o += b.byteLength; } }
+    if (o !== n) throw new Error('As faixas não cobrem o telhado.');
+    return t;
+  };
+  return { ...meta, cor: juntar('cor'), normal: meta.normal ? juntar('normal') : null, especular: meta.especular ? juntar('especular') : null };
+}
+
+/** Em quantas faixas dividir o telhado (1 = um desenho só): uma a cada ~0,35 Mpx. */
+export function faixasDoTelhado(e: EntradaDoTelhado, res: number): number {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const { size, offset } = e.grade, ver = (x: number, y: number) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  for (const t of e.trechos) { for (const [cx, cy] of t.celulas) { ver(offset[0] + cx * size, offset[1] + cy * size); ver(offset[0] + (cx + 1) * size, offset[1] + (cy + 1) * size); } for (const [x, y] of t.outline ?? []) ver(x, y); }
+  const px = x1 > x0 ? (x1 - x0) * (y1 - y0) * res * res : 0;
+  return px < 700_000 ? 1 : Math.min(24, Math.ceil(px / 350_000));
+}
+
 /**
  * Assa o telhado inteiro de um edifício em duas telas alinhadas:
  * - `tela`: albedo RGBA (alfa 0 fora do beiral, 255 dentro), sem iluminação direta da cena;
  * - `normal`: `R = nx*0.5+0.5`, `G = ny*0.5+0.5`, `B = AO`, `A = alfa` (ausente/`null` no estilo Pixel).
  */
-export function assarTelhado(e: EntradaDoTelhado, res: number, estilo: EstiloDeRaster): AssadoDeTelhado {
-  const dados = amostrarTelhado(e, res, estilo.id, { semDetalhes: true });
+export function assarTelhado(e: EntradaDoTelhado, res: number, estilo: EstiloDeRaster, faixas?: readonly FaixaDoTelhado[]): AssadoDeTelhado {
+  const dados = faixas ? juntarFaixas(e, res, estilo.id, faixas) : amostrarTelhado(e, res, estilo.id, { semDetalhes: true });
   const tela = criarTela(dados.largura, dados.altura);
   const ctx = contextoDe(tela, { willReadFrequently: dados.detalhes.length > 0 });
   const imgCor = ctx.createImageData(dados.largura, dados.altura);
