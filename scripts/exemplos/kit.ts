@@ -28,6 +28,7 @@ import { espalhar as espalharConjunto, conjuntoDeEspalhar } from '../../src/auth
 import { codificar, decodificar } from '../../src/domain/celulas.ts';
 import { aplicarEmCopia, type Construcao, type GeradorDeId } from '../../src/authoring/construcao.ts';
 import { atualizarEscarpasDoMacico } from '../../src/domain/contorno.ts';
+import { celulasDoContorno, normalizarContorno } from '../../src/domain/formas-de-comodo.ts';
 import { ceuNoHorario } from '../../src/domain/clima.ts';
 import { novaLuz, novaPeca, novoObjeto } from '../../src/domain/fabrica.ts';
 import { PAREDE_PADRAO, atualizarSalasDosObjetos, encaixarNaParede, encaixarObjetoDeParede, motivoDeNaoCaber, recalcularParedes } from '../../src/domain/geometria.ts';
@@ -35,6 +36,7 @@ import { criarMapa, type Abertura, type Acabamento, type Comodo, type CumeeiraDe
 import { camposDoPreset, estiloDeTelhado, presetDeAcabamento, presetDeClima, presetDeLuz, pincelDePresenca, telhadoPadrao, tipoDeComodo, TIPOS_DE_COMODO } from '../../src/domain/presets.ts';
 import { MATERIAIS } from '../../src/procedural/materiais.ts';
 import { sincronizarLuzesProprias } from '../../src/domain/luz-propria.ts';
+import type { PassoDeMomento } from '../../src/domain/momentos.ts';
 import { validarMapa } from '../../src/domain/validacao.ts';
 import { revisarMapa } from '../../src/authoring/revisao.ts';
 import { mulberry32 } from '../../src/procedural/ruido.ts';
@@ -67,6 +69,8 @@ export class Kit {
   private readonly presencas = new Map<string, Set<number>>();
   /** Intensidade de cada pincel de presença (padrão 0,6). */
   private readonly intensidades = new Map<string, number>();
+  /** Andar em que o que se cria agora nasce (`null` = térreo). */
+  private nivel: string | null = null;
   private readonly colunasT: number;
   private readonly linhasT: number;
 
@@ -78,6 +82,16 @@ export class Kit {
     if (o.resolucao) this.m.terrain.resolution = o.resolucao;
     this.colunasT = Math.ceil(o.largura / this.m.terrain.resolution); this.linhasT = Math.ceil(o.altura / this.m.terrain.resolution);
   }
+
+  /** Passa a construir no andar `id` (`null` volta ao térreo), criando-o se `novo` vier. Cômodos, portas, objetos, luzes, peças e regiões seguem o andar atual; terreno e presenças são do térreo. */
+  andar(id: string | null, novo?: { nome: string; ordem: number }): this {
+    if (id !== null) {
+      if (novo) (this.m.levels ??= {})[id] = { id, name: novo.nome, order: novo.ordem };
+      if (!this.m.levels?.[id]) throw new Error(`Kit: andar desconhecido “${id}”.`);
+    }
+    this.nivel = id; return this;
+  }
+  private get noAndar(): { levelId?: string } { return this.nivel === null ? {} : { levelId: this.nivel }; }
 
   /** Um id novo, único e derivado da semente (`prefixo` + 10 caracteres). */
   id(prefixo = 'x'): string {
@@ -140,6 +154,7 @@ export class Kit {
       papel?: string | null;
       telhado?: string | null;
       telhadoVisivel?: boolean;
+      /** Contorno livre em metros (polígono simples); o `ret` é ignorado. */ contorno?: readonly Ponto[];
       telhadoForma?: FormaDeTelhado;
       telhadoCumeeira?: CumeeiraDeTelhado;
       telhadoDetalhes?: readonly DetalheDeTelhado[];
@@ -149,6 +164,8 @@ export class Kit {
     const t = tipoDeComodo(tipo); if (!t) throw new Error(`Kit: tipo de cômodo desconhecido “${tipo}” (${TIPOS_DE_COMODO.map(x => x.id).join(', ')}).`);
     const rets = (typeof ret[0] === 'number' ? [ret as Ret] : ret as readonly Ret[]), celulas: [number, number][] = [];
     for (const [x0, y0, x1, y1] of rets) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) celulas.push([x, y]);
+    const formaLivre: { outline?: Ponto[] } = {};
+    if (extra.contorno) { formaLivre.outline = normalizarContorno(extra.contorno); celulas.length = 0; celulas.push(...celulasDoContorno(this.m.grid, formaLivre.outline).map(([x, y]) => [x, y] as [number, number])); }
     const id = extra.id ?? this.id('c');
     const funcao = extra.funcao === undefined ? t.funcao : extra.funcao;
     let baseTelhado: Omit<Telhado, 'visible'> | null;
@@ -177,10 +194,10 @@ export class Kit {
         }
       : { material: null, visible: extra.telhadoVisivel ?? true };
     const sala: Comodo = {
-      id, name: extra.nome ?? t.nome, function: funcao, cells: codificar(celulas),
+      id, name: extra.nome ?? t.nome, function: funcao, ...formaLivre, cells: codificar(celulas),
       floor: { material: extra.piso ?? t.piso, seed: Math.floor(this.rng() * 2 ** 31) },
       wallpaper: extra.papel === null ? null : { material: extra.papel ?? t.papel, seed: Math.floor(this.rng() * 2 ** 31) },
-      wallStyle: null, palette: null, roof, levelId: null,
+      wallStyle: null, palette: null, roof, levelId: this.nivel,
     };
     this.m.rooms[id] = sala; recalcularParedes(this.m); return id;
   }
@@ -188,13 +205,13 @@ export class Kit {
   /** Uma parede avulsa (muro, cerca, mureta) ao longo de `path` (metros). `extra` sobrescreve altura, espessura, material, tipo (`kind`), bloqueios… */
   parede(path: readonly Ponto[], extra: Partial<Parede> = {}): string {
     const id = extra.id ?? this.id('w');
-    this.m.walls[id] = { ...structuredClone(PAREDE_PADRAO), id, path: path.map(p => [p[0], p[1]] as Ponto), source: null, ...extra };
+    this.m.walls[id] = { ...structuredClone(PAREDE_PADRAO), id, path: path.map(p => [p[0], p[1]] as Ponto), source: null, ...this.noAndar, ...extra };
     recalcularParedes(this.m); return id;
   }
 
   /** Uma abertura na parede mais próxima de `perto` (m), encaixada no centro de uma célula. Falha com mensagem clara se não houver parede ali. */
-  porta(perto: Ponto, tipo: Abertura['kind'] = 'door', extra: Partial<Abertura> = {}): string {
-    const largura = extra.width ?? 0.9, e = encaixarNaParede(this.m, perto, largura);
+  porta(perto: Ponto, tipo: Abertura['kind'] = 'door', extra: Partial<Abertura> = {}, /** Centra exatamente em `perto`, sem encaixar na grade. */ exata = false): string {
+    const largura = extra.width ?? 0.9, e = exata ? encaixarNaParede({ walls: this.m.walls, grid: { ...this.m.grid, snap: false } }, perto, largura, 0.75, true, this.nivel) : encaixarNaParede(this.m, perto, largura, undefined, undefined, this.nivel);
     if (!e) throw new Error(`Kit: não há parede perto de [${perto}] para a abertura.`);
     const a: Abertura = { id: this.id('a'), wallId: e.parede.id, at: e.at, width: largura, kind: tipo, state: 'closed', material: 'madeira.media', som: null, swing: 'a', ...extra };
     const motivo = motivoDeNaoCaber(this.m, a); if (motivo) throw new Error(`Kit: ${motivo}`);
@@ -212,7 +229,7 @@ export class Kit {
     let naParede = {};
     if (info.tipo === 'parede') {
       const largura = typeof params?.largura === 'number' ? params.largura : info.pegada[0];
-      const enc = encaixarObjetoDeParede(this.m, [pos[0], pos[1]], largura, false, resto.levelId ?? null);
+      const enc = encaixarObjetoDeParede(this.m, [pos[0], pos[1]], largura, false, resto.levelId ?? this.nivel);
       if (!enc) throw new Error(`Kit: “${item}” é de parede e não há face de cômodo perto de [${pos}].`);
       naParede = { position: [enc.ponto[0], enc.ponto[1]] as Ponto, elevation: 'wall' as const, wall: { wallId: enc.parede.id, at: enc.at, face: 'inner' as const }, roomId: enc.roomId, blocks: { move: false, sight: false }, castsShadow: false, rotation: 0 };
     }
@@ -220,6 +237,7 @@ export class Kit {
       id: this.id('o'),
       source: ACERVO.fonte(item, Math.floor(this.rng() * 2 ** 31), params),
       rotation: this.rng() * Math.PI * 2,
+      ...this.noAndar,
       ...submerso,
       ...resto,
       ...naParede,
@@ -250,13 +268,13 @@ export class Kit {
 
   /** Uma peça (personagem, monstro) em `pos`. */
   peca(nome: string, pos: Ponto, extra: Partial<Peca> = {}): string {
-    const t = novaPeca([pos[0], pos[1]], nome, { id: this.id('t'), ...extra }); this.m.tokens[t.id] = t; return t.id;
+    const t = novaPeca([pos[0], pos[1]], nome, { id: this.id('t'), ...this.noAndar, ...extra }); this.m.tokens[t.id] = t; return t.id;
   }
 
   /** Uma luz a partir de uma predefinição (`PRESETS_DE_LUZ`: vela, tocha, fogueira, lanterna, farol…). `direcao` (rad) vale para cones. `extra` sobrescreve qualquer campo. */
   luz(preset: string, pos: Ponto, extra: Partial<Omit<ReturnType<typeof novaLuz>, 'id'>> & { direcao?: number } = {}): string {
     const p = presetDeLuz(preset); if (!p) throw new Error(`Kit: predefinição de luz desconhecida “${preset}”.`);
-    const { direcao, ...resto } = extra, l = novaLuz([pos[0], pos[1]], { id: this.id('l'), ...camposDoPreset(p, direcao ?? 0), ...resto });
+    const { direcao, ...resto } = extra, l = novaLuz([pos[0], pos[1]], { id: this.id('l'), ...camposDoPreset(p, direcao ?? 0), ...this.noAndar, ...resto });
     this.m.lights[l.id] = l; return l.id;
   }
 
@@ -312,9 +330,15 @@ export class Kit {
       kind,
       gmOnly: extra.gmOnly ?? true,
       payload,
+      ...this.noAndar,
       refs: extra.cenaJukebox ? [criarRef('jukebox', 'cena', extra.cenaJukebox)] : [],
     };
     return id;
+  }
+
+  /** Um momento da sessão (sequência de passos de cena). */
+  momento(nome: string, cor: string | null, passos: PassoDeMomento[]): string {
+    const id = this.id('mo'); this.m.moments[id] = { id, nome, cor, passos: structuredClone(passos) }; return id;
   }
 
   /** Notas de um cômodo (texto de leitura em voz alta e notas do mestre). */
