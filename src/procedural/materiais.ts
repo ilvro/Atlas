@@ -30,13 +30,13 @@ export const MATERIAIS: Readonly<Record<string, Material>> = Object.fromEntries(
   m('ladrilho.cozinha', 'Ladrilho de cozinha', 'piso', '#c9c1a8', '#8a8266', '#e9e3cf', 'xadrez', { lado: 0.3 }),
   m('ladrilho.azul', 'Ladrilho azul', 'piso', '#5d7d96', '#2c4358', '#9bb8cc', 'xadrez', { lado: 0.3 }),
   m('azulejo.branco', 'Azulejo branco', 'piso', '#dcdcd6', '#9a9a92', '#f5f5f0', 'xadrez', { lado: 0.25 }),
-  m('laje.pedra', 'Lajes de pedra', 'piso', '#6b6e75', '#2e3036', '#9a9da5', 'lajes-grandes'),
+  m('laje.pedra', 'Lajes de pedra', 'piso', '#6b6e75', '#2e3036', '#9a9da5', 'lajes-grandes', { lado: 0.6 }),
   m('concreto', 'Concreto', 'piso', '#6c6a66', '#34322f', '#8d8a85', 'liso'),
   m('carpete.vinho', 'Carpete vinho', 'piso', '#5a1b25', '#2c0c12', '#7d2b36', 'trama'),
   m('carpete.cinza', 'Carpete cinza', 'piso', '#4d4f55', '#272830', '#6c6e76', 'trama'),
   m('parquet.espinha', 'Parquet em espinha de peixe', 'piso', '#8a5a34', '#4a2e18', '#c08a54', 'espinha'),
-  m('marmore.branco', 'Mármore branco', 'piso', '#d4d2cb', '#8d8b84', '#efede6', 'marmore', { lado: 0.9 }),
-  m('marmore.incrustado', 'Mármore com incrustações', 'piso', '#d6cfbf', '#8a8273', '#f0eadc', 'marmore', { lado: 1.05, meio: '#2a282e' }),
+  m('marmore.branco', 'Mármore branco', 'piso', '#d4d2cb', '#8d8b84', '#efede6', 'marmore', { lado: 0.6 }),
+  m('marmore.incrustado', 'Mármore com incrustações', 'piso', '#d6cfbf', '#8a8273', '#f0eadc', 'marmore', { lado: 0.7, meio: '#2a282e' }),
   m('tabuas.marchetadas', 'Assoalho marchetado', 'piso', '#4c3626', '#1f150d', '#7c5c40', 'marchetaria'),
   m('marmore.xadrez-diagonal', 'Mármore preto e branco em diagonal', 'piso', '#dcd8cf', '#25232a', '#f2eee4', 'losango', { lado: 0.5 }),
   m('hexagono.salvia', 'Hexágonos verde-sálvia', 'piso', '#8a9a7b', '#4a5642', '#b5c3a6', 'hexagono', { lado: 0.2 }),
@@ -44,12 +44,12 @@ export const MATERIAIS: Readonly<Record<string, Material>> = Object.fromEntries(
   m('tabuas.cinza', 'Tábuas cinza (pintadas)', 'piso', '#7d8186', '#3d4044', '#a9adb2', 'tabuas', { largura: 0.2 }),
   m('terra.batida', 'Terra batida', 'piso', '#5e4632', '#2c1f15', '#806549', 'terra'),
   m('palha.chao', 'Palha no chão', 'piso', '#8a6a3c', '#3a2a18', '#d9bb72', 'palha-chao'),
-  m('pedra.rustica', 'Lajes rústicas', 'piso', '#6d6a62', '#2b2925', '#9b978c', 'lajes-rusticas'),
+  m('pedra.rustica', 'Lajes rústicas', 'piso', '#6d6a62', '#2b2925', '#9b978c', 'lajes-rusticas', { lado: 0.6 }),
   m('tabuas.rusticas', 'Tábuas rústicas', 'piso', '#6a5642', '#2a1f15', '#93795c', 'tabuas', { largura: 0.3 }),
   m('metal.chapa', 'Chapa xadrez', 'piso', '#6e737a', '#2c3036', '#b7bec6', 'chapa-xadrez'),
   m('metal.grade', 'Grade de piso', 'piso', '#5f656d', '#0d0f12', '#a7aeb7', 'grade-metal'),
   m('vinil.industrial', 'Vinil industrial', 'piso', '#8b9089', '#5f645e', '#a7aca4', 'xadrez', { lado: 0.6 }),
-  m('concreto.placas', 'Placas de concreto', 'piso', '#8a8883', '#3e3c39', '#aeaba5', 'placas', { lado: 1.5 }),
+  m('concreto.placas', 'Placas de concreto', 'piso', '#8a8883', '#3e3c39', '#aeaba5', 'placas', { lado: 1.0 }),
   // Papéis e paredes
   m('papel.damasco-vinho', 'Damasco vinho', 'papel', '#4f1820', '#2c0c12', '#7d2b33', 'damasco'),
   m('papel.damasco-azul', 'Damasco azul', 'papel', '#1f3350', '#0e1a2b', '#3a5a86', 'damasco'),
@@ -109,7 +109,7 @@ export const MATERIAIS: Readonly<Record<string, Material>> = Object.fromEntries(
   m('mosaico.medalhao', 'Mosaico com medalhão', 'piso', '#e6dcc4', '#1e1a18', '#f4ecd8', 'medalhao', { borda: '#9a3a22', ouro: '#b8843a' }),
   m('terracota.quadrada', 'Terracota quadrada', 'piso', '#ad5e3c', '#a05436', '#bc6c44', 'xadrez', { lado: 0.33, borda: '#5e3422' }),
   m('lajes.tumba', 'Lajes claras de tumba', 'piso', '#c8ad82', '#9a7b54', '#dcc49c', 'lajes-grandes', { lado: 0.75 }),
-  m('lajes.arenito', 'Lajes de arenito', 'piso', '#c4a476', '#6e5434', '#dcc49a', 'lajes-rusticas'),
+  m('lajes.arenito', 'Lajes de arenito', 'piso', '#c4a476', '#6e5434', '#dcc49a', 'lajes-rusticas', { lado: 0.6 }),
   m('tatami', 'Tatami', 'piso', '#b8b070', '#7a7440', '#d4cc8e', 'tatami', { borda: '#1e2a22' }),
   m('tabuas.laqueadas', 'Tábuas laqueadas', 'piso', '#4a1e14', '#200a06', '#6e3420', 'tabuas'),
   m('zellige', 'Zellige', 'piso', '#1e5a8a', '#3a342c', '#f0ece0', 'zellige', { borda: '#2a7a5a', ouro: '#d0a03a', meio: '#1e2e5a', lado: 0.5 }),
@@ -219,8 +219,8 @@ export const MATERIAIS: Readonly<Record<string, Material>> = Object.fromEntries(
   m('cascalho', 'Cascalho', 'terreno', '#7a756c', '#3f3b36', '#b0aaa0', 'cascalho', { textura: { tingir: 0.6, camadas: [{ textura: 'gravel_floor', escala: 2.2 }, { textura: 'rocks_ground_02', escala: 1.2, mascara: { freq: 0.5, limiar: 0.6, suave: 0.08, semente: 11 } }] } }),
   m('paralelepipedo', 'Paralelepípedo', 'terreno', '#85878a', '#393c40', '#b8babc', 'paralelepipedo'),
   m('lajes.gramadas', 'Lajes com grama', 'terreno', '#8c8475', '#3b342b', '#bcb2a0', 'lajegrama'),
-  m('lajes.escuras', 'Lajes escuras de salão', 'terreno', '#4a4f57', '#1e2126', '#737a84', 'lajes-grandes', { lado: 1.5 }),
-  m('lajes.antigas', 'Lajes antigas', 'terreno', '#b3a487', '#5c5040', '#dccfb6', 'lajes-rusticas', { lado: 0.95 }),
+  m('lajes.escuras', 'Lajes escuras de salão', 'terreno', '#4a4f57', '#1e2126', '#737a84', 'lajes-grandes', { lado: 0.9 }),
+  m('lajes.antigas', 'Lajes antigas', 'terreno', '#b3a487', '#5c5040', '#dccfb6', 'lajes-rusticas', { lado: 0.65 }),
   m('terra.sulcos', 'Terra arada', 'terreno', '#7a5a3a', '#3b2a1a', '#a1805a', 'sulcos'),
   m('areia.molhada', 'Areia molhada', 'terreno', '#9c855a', '#5a4a2c', '#d8c690', 'molhada', { textura: { tingir: 0.6, camadas: [{ textura: 'damp_beach_sand_02', escala: 1.4 }] } }),
   m('neve.pisada', 'Neve pisada', 'terreno', '#d3dae2', '#8693a3', '#f4f7fa', 'pisada', { textura: { tingir: 0.6, camadas: [{ textura: 'snow_01', escala: 1.4 }, { textura: 'snow_03', escala: 1.4, mascara: { freq: 0.45, limiar: 0.48, suave: 0.1, semente: 9 } }] } }),
@@ -311,6 +311,32 @@ const PADROES_DEPENDENTES_DE_AREA = new Set<Padrao>([
 ]);
 
 /** Verdadeiro para padrões cujo layout, gradiente ou sorteios (`r()`) dependem da caixa `area` passada. */
+// ---------- Escala dos pisos ----------
+/**
+ * O olho usa o piso como régua: se a laje é maior que uma peça de jogador (1,3 m na grade de 1,5 m), a sala parece um cubículo.
+ * Toda peça de piso (laje, placa, ladrilho) tem de ficar em `LIMITE_DA_PECA` na menor dimensão; `tests/unit/escala-dos-pisos.test.ts` cobra.
+ */
+export const LIMITE_DA_PECA = 0.7;
+/** Exceções pensadas: salão nobre e chão de obra, onde a peça grande é o assunto. Nada acima de 1 m, fora o hangar (industrial, 3 m). */
+export const PECAS_GRANDES: Readonly<Record<string, number>> = { 'lajes.escuras': 0.9, 'concreto.placas': 1, 'lajes.tumba': 0.75, 'lajes.gramadas': 0.8, 'piso.hangar': 3 };
+export const LADO_PADRAO = { lajesGrandes: 0.6, lajesRusticas: 0.6, marmore: 0.6, placas: 1, losango: 0.5, xadrez: 0.5 } as const;
+export const PECA_LAJE_GRAMADA: readonly [number, number] = [0.8, 1.1];
+/** A menor dimensão (m) da peça que o padrão desenha, ou `null` se o piso não tem peças (terra, carpete, tábuas, mosaico miúdo). */
+export function pecaDoPiso(m: Material): number | null {
+  switch (m.padrao) {
+    case 'lajes-grandes': return m.lado ?? LADO_PADRAO.lajesGrandes;
+    case 'lajes-rusticas': return m.lado ?? LADO_PADRAO.lajesRusticas;
+    case 'marmore': return m.lado ?? LADO_PADRAO.marmore;
+    case 'placas': return m.lado ?? LADO_PADRAO.placas;
+    case 'xadrez': case 'losango': return m.lado ?? LADO_PADRAO.xadrez;
+    case 'lajegrama': return PECA_LAJE_GRAMADA[0];
+    default: return null;
+  }
+}
+/** Pisos cujo desenho sai das coordenadas do mundo, e não da caixa do cômodo: recortar ou crescer a sala não os muda. Medido no navegador. */
+const PADROES_ANCORADOS: ReadonlySet<Padrao> = new Set<Padrao>(['lajes-grandes', 'liso', 'trama', 'espinha', 'marmore', 'marchetaria', 'palha-chao', 'lajes-rusticas', 'chapa-xadrez', 'grade-metal', 'placas', 'mosaico', 'tatami', 'zellige', 'hidraulico', 'rachado', 'cascalho', 'neon']);
+export const pisoAncorado = (m: Material): boolean => PADROES_ANCORADOS.has(m.padrao) && !m.textura;
+
 export const padraoDependeDaArea = (padrao: Padrao): boolean => PADROES_DEPENDENTES_DE_AREA.has(padrao);
 
 function camadaDeRuido(ctx: Contexto, area: Area, seed: number, metros: number, alpha: number, modo: GlobalCompositeOperation = 'multiply', celulas = 8): void {
@@ -1151,7 +1177,7 @@ function pintarParalelepipedo(ctx: Contexto, mat: Material, A: Area, seed: numbe
  * um losango incrustado no cruzamento das juntas (o piso de biblioteca e hall de casarão).
  */
 function pintarMarmore(ctx: Contexto, mat: Material, A: Area, seed: number, px: number): void {
-  const rn = valueNoise2D(seed * 53 + 11), rv = valueNoise2D(seed * 59 + 7), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), L = mat.lado ?? 0.8, gw = 0.008;
+  const rn = valueNoise2D(seed * 53 + 11), rv = valueNoise2D(seed * 59 + 7), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), L = mat.lado ?? LADO_PADRAO.marmore, gw = 0.008;
   const I = mat.meio ? rgbHex(mat.meio) : null, ri = L * 0.14;
   porPixel(ctx, A, (x, y, o) => {
     const i = Math.floor(x / L), j = Math.floor(y / L), lx = x - i * L, ly = y - j * L, d = Math.min(lx, ly, L - lx, L - ly);
@@ -1224,7 +1250,7 @@ function pintarMarchetaria(ctx: Contexto, mat: Material, A: Area, seed: number, 
  * próprio, bisel claro a noroeste e escuro a sudeste, desgaste no meio, rachaduras finas, cantos lascados e junta escura.
  */
 function pintarLajesGrandes(ctx: Contexto, mat: Material, A: Area, seed: number, px: number): void {
-  const rn = valueNoise2D(seed * 41 + 3), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), RH = mat.lado ?? 0.9, gw = 0.028;
+  const rn = valueNoise2D(seed * 41 + 3), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), RH = mat.lado ?? LADO_PADRAO.lajesGrandes, gw = 0.028;
   const largura = (i: number, j: number) => 0.9 * RH / 0.9 + hash2D(i, j, seed + 2) * 0.9 * RH / 0.9;
   let fileira = NaN, ciclo = 0; const larguras = new Array<number>(8).fill(0);
   porPixel(ctx, A, (x, y, o) => {
@@ -1255,9 +1281,9 @@ function pintarLajesGrandes(ctx: Contexto, mat: Material, A: Area, seed: number,
 
 /** Lajes grandes (~1,1 × 0,85 m, juntas desencontradas) com grama e musgo nas juntas, rachaduras de tempo e algumas lajes faltando. */
 function pintarLajesGramadas(ctx: Contexto, mat: Material, A: Area, seed: number, px: number): void {
-  const rn = valueNoise2D(seed * 31 + 9), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), RH = 1.25, LW = 1.7, gw = 0.06, terra: Cor3 = [E[0] * 1.05, E[1] * 0.95, E[2] * 0.85];
+  const rn = valueNoise2D(seed * 31 + 9), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), RH = PECA_LAJE_GRAMADA[0], LW = PECA_LAJE_GRAMADA[1], gw = 0.06, terra: Cor3 = [E[0] * 1.05, E[1] * 0.95, E[2] * 0.85];
   porPixel(ctx, A, (x, y, o) => {
-    const j = Math.floor(y / RH), off = hash2D(j, 0, seed + 5) * LW, jit = (i: number) => (hash2D(i, j, seed + 9) - 0.5) * 0.4;
+    const j = Math.floor(y / RH), off = hash2D(j, 0, seed + 5) * LW, jit = (i: number) => (hash2D(i, j, seed + 9) - 0.5) * 0.26;
     let i = Math.floor((x - off) / LW), e0 = i * LW + off + jit(i), e1 = (i + 1) * LW + off + jit(i + 1);
     if (x < e0) { i--; e1 = e0; e0 = i * LW + off + jit(i); } else if (x >= e1) { i++; e0 = e1; e1 = (i + 1) * LW + off + jit(i + 1); }
     const yt = j * RH, yb = yt + RH, d = Math.min(x - e0, e1 - x, y - yt, yb - y), falta = hash2D(i, j, seed + 21) < 0.1, sobre = d - gw * 0.5;
@@ -1585,7 +1611,7 @@ function pintarChaoDeMata(ctx: Contexto, mat: Material, A: Area, seed: number, p
 
 /** Lajes rústicas: pedras grandes e irregulares (Voronoi torcido), com bisel de luz, rachaduras, desgaste e musgo nas juntas. */
 function pintarLajesRusticas(ctx: Contexto, mat: Material, A: Area, seed: number, px: number): void {
-  const rn = valueNoise2D(seed * 47 + 1), L = mat.lado ?? 0.75, V = celulasDeVoronoi(A, L, seed * 17 + 2), q = novaConsulta(), externo = mat.uso === 'terreno';
+  const rn = valueNoise2D(seed * 47 + 1), L = mat.lado ?? LADO_PADRAO.lajesRusticas, V = celulasDeVoronoi(A, L, seed * 17 + 2), q = novaConsulta(), externo = mat.uso === 'terreno';
   const E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), junta: Cor3 = [E[0] * 0.7, E[1] * 0.68, E[2] * 0.62], w = externo ? 0.055 : 0.035;
   porPixel(ctx, A, (x, y, o) => {
     const xx = x + (fbm(rn, x * 2.5, y * 2.5, 2) - 0.5) * 0.12, yy = y + (fbm(rn, x * 2.5 + 19, y * 2.5 + 7, 2) - 0.5) * 0.12;
@@ -1892,7 +1918,7 @@ export const ALTURAS_DE_PADRAO: Partial<Record<Padrao, (ctx: Contexto, mat: Mate
 
   marmore(ctx, mat, area, _seed, px, dir) {
     // Polido: placas planas, só a junta fina; os veios são desenho, não relevo.
-    const A = areaDaAltura(area, dir), L = mat.lado ?? 0.8;
+    const A = areaDaAltura(area, dir), L = mat.lado ?? LADO_PADRAO.marmore;
     alturaPorPixel(ctx, A, (x, y) => { const lx = x - Math.floor(x / L) * L, ly = y - Math.floor(y / L) * L; return plato(Math.min(lx, L - lx, ly, L - ly), Math.max(0.004, px * 0.8), 0.006, 0.02); });
   },
 
@@ -1915,7 +1941,7 @@ export const ALTURAS_DE_PADRAO: Partial<Record<Padrao, (ctx: Contexto, mat: Mate
   },
 
   'lajes-grandes'(ctx, mat, area, seed, px, dir) {
-    const A = areaDaAltura(area, dir), rn = valueNoise2D(seed * 41 + 3), RH = mat.lado ?? 0.9, gw = 0.028;
+    const A = areaDaAltura(area, dir), rn = valueNoise2D(seed * 41 + 3), RH = mat.lado ?? LADO_PADRAO.lajesGrandes, gw = 0.028;
     const largura = (i: number, j: number) => 0.9 * RH / 0.9 + hash2D(i, j, seed + 2) * 0.9 * RH / 0.9;
     let fileira = NaN, ciclo = 0; const larguras = new Array<number>(8).fill(0);
     alturaPorPixel(ctx, A, (x, y) => {
@@ -1932,7 +1958,7 @@ export const ALTURAS_DE_PADRAO: Partial<Record<Padrao, (ctx: Contexto, mat: Mate
   },
 
   'lajes-rusticas'(ctx, mat, area, seed, px, dir) {
-    const A = areaDaAltura(area, dir), rn = valueNoise2D(seed * 47 + 1), L = mat.lado ?? 0.75, V = celulasDeVoronoi(A, L, seed * 17 + 2), q = novaConsulta(), w = mat.uso === 'terreno' ? 0.055 : 0.035;
+    const A = areaDaAltura(area, dir), rn = valueNoise2D(seed * 47 + 1), L = mat.lado ?? LADO_PADRAO.lajesRusticas, V = celulasDeVoronoi(A, L, seed * 17 + 2), q = novaConsulta(), w = mat.uso === 'terreno' ? 0.055 : 0.035;
     alturaPorPixel(ctx, A, (x, y) => {
       const xx = x + (fbm(rn, x * 2.5, y * 2.5, 2) - 0.5) * 0.12, yy = y + (fbm(rn, x * 2.5 + 19, y * 2.5 + 7, 2) - 0.5) * 0.12;
       V.consultar(xx, yy, q);
@@ -1964,9 +1990,9 @@ export const ALTURAS_DE_PADRAO: Partial<Record<Padrao, (ctx: Contexto, mat: Mate
   },
 
   lajegrama(ctx, _mat, area, seed, px, dir) {
-    const A = areaDaAltura(area, dir), RH = 1.25, LW = 1.7, gw = 0.06;
+    const A = areaDaAltura(area, dir), RH = PECA_LAJE_GRAMADA[0], LW = PECA_LAJE_GRAMADA[1], gw = 0.06;
     alturaPorPixel(ctx, A, (x, y) => {
-      const j = Math.floor(y / RH), off = hash2D(j, 0, seed + 5) * LW, jit = (i: number) => (hash2D(i, j, seed + 9) - 0.5) * 0.4;
+      const j = Math.floor(y / RH), off = hash2D(j, 0, seed + 5) * LW, jit = (i: number) => (hash2D(i, j, seed + 9) - 0.5) * 0.26;
       let i = Math.floor((x - off) / LW), e0 = i * LW + off + jit(i), e1 = (i + 1) * LW + off + jit(i + 1);
       if (x < e0) { i--; e1 = e0; e0 = i * LW + off + jit(i); } else if (x >= e1) { i++; e0 = e1; e1 = (i + 1) * LW + off + jit(i + 1); }
       if (hash2D(i, j, seed + 21) < 0.1) return PISO - 0.07;

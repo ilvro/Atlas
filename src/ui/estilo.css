@@ -1913,6 +1913,13 @@ body.projetor { overflow: hidden; background: #000; }
 .projetor-pixel .projetor-titulo { font-family: 'Pixelify Sans', var(--titulo); font-weight: 700; font-size: 24px; letter-spacing: 0; image-rendering: pixelated; text-rendering: optimizeSpeed; -webkit-font-smoothing: none; font-smooth: never; left: 32px; top: 24px; }
 
 /* Cortina preta para transições e cortes dramáticos */
+.projetor-veu { position: absolute; inset: 0; z-index: 35; display: grid; place-items: center; background: #050506; opacity: 1; pointer-events: none; }
+.projetor-veu.aberto { opacity: 0; transition: opacity 900ms ease-out; }
+.projetor-veu i { width: 34px; height: 34px; border: 1px solid rgba(255, 255, 255, 0.28); transform: rotate(45deg); opacity: 0; animation: projetor-veu 2.4s ease-in-out 700ms infinite; }
+.projetor-veu.aberto i { animation: none; }
+@keyframes projetor-veu { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .projetor-veu i { animation: none; opacity: 0.3; } }
+
 .projetor-cortina {
   position: absolute;
   inset: 0;

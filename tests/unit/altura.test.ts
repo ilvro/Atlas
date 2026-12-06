@@ -501,7 +501,7 @@ test('L10: pisos de peças e lisos têm pintor de altura com a geometria do dese
   const em = (d: Uint8ClampedArray, x: number, y: number) => d[(Math.round(y * res) * W + Math.round(x * res)) * 4]!;
   // Mármore polido: o miolo da placa é plano (os veios são desenho); só a junta afunda.
   const marmore = pintar('marmore.branco'), lado = materialDe('marmore.branco').lado ?? 0.8;
-  const miolos = [[0.2, 0.2], [0.4, 0.3], [0.6, 0.55], [0.3, 0.65]].map(([x, y]) => em(marmore, x!, y!));
+  const miolos = [[0.25, 0.25], [0.5, 0.38], [0.75, 0.7], [0.38, 0.8]].map(([x, y]) => em(marmore, x! * lado, y! * lado));
   assert.ok(Math.max(...miolos) - Math.min(...miolos) <= 1, `mármore plano no miolo (${miolos.join(', ')})`);
   assert.ok(em(marmore, lado, 0.4) < miolos[0]!, 'junta do mármore abaixo do miolo');
   // Ladrilho: a junta fica abaixo da peça, e as peças ficam perto do piso (0,5).

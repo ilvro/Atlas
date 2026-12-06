@@ -14,7 +14,7 @@ import { ErroDeBakeCancelado, type Baker } from '../procedural/baker.ts';
 import type { PedidoDeBake, ResultadoDeBake } from '../procedural/executar.ts';
 import type { Mudancas } from '../state/mudancas.ts';
 import { corDoNome, hexParaNumero } from './cores.ts';
-import { chaveDaEscarpa, chaveDoComodo, chaveDoObjeto, ehEscarpaAvulsa, entradaDaEscarpa, chaveDoTerreno, pedidoDoObjeto, contextoDeEntradas, entradaDoComodo, entradaDoTerreno, ladrilhosDoTerreno, opcoesDoPixel, resolucaoDe } from './entradas.ts';
+import { chaveDaEscarpa, chaveDoComodo, chaveDoLadrilhoDoComodo, ladrilhosDoComodo, type LadrilhoDoComodo, chaveDoObjeto, ehEscarpaAvulsa, entradaDaEscarpa, chaveDoTerreno, pedidoDoObjeto, contextoDeEntradas, entradaDoComodo, entradaDoTerreno, ladrilhosDoTerreno, opcoesDoPixel, resolucaoDe } from './entradas.ts';
 import { nivelDaLuz } from '../domain/clima.ts';
 import { tintDoRelevo } from '../domain/relevo.ts';
 import { baseDasTexturas, carregarCatalogo, catalogoLido, usaTextura } from '../procedural/texturas-carregadas.ts';
@@ -123,6 +123,8 @@ export interface Cena {
   contagemDeParticulas(): ReturnType<ReturnType<typeof criarParticulas>['contagem']>;
   /** Quantos desenhos ainda estão sendo pintados no worker. */
   readonly pintando: number;
+  /** Quantos desenhos do que a câmera mostra ainda faltam (o resto do mapa não conta). */
+  readonly pintandoNaTela: number;
   destruir(): void;
 }
 
@@ -431,6 +433,13 @@ export function criarCena(op: OpcoesDaCena): Cena {
   // ---------- Cômodos ----------
   function sincronizarComodos(m: MapaAtlas): void {
     const ctx = contextoDeEntradas(m), vivos = new Set(Object.keys(m.rooms));
+    const nevoa = modoDoProjetor && m.session.explored !== null && m.style.renderer === 'illustrated';
+    const ladrilhos = new Map<string, LadrilhoDoComodo[]>(), entradas = new Map<string, ReturnType<typeof entradaDoComodo>>();
+    for (const sala of Object.values(m.rooms)) {
+      const entrada = entradaDoComodo(m, sala, ctx), ls = m.style.renderer === 'illustrated' ? ladrilhosDoComodo(entrada, nevoa) : null;
+      entradas.set(sala.id, entrada);
+      if (ls) { ladrilhos.set(sala.id, ls); for (const l of ls) vivos.add(`${sala.id}|${l.id}`); }
+    }
     for (const [id, e] of salas) if (!vivos.has(id)) { cenaDeAltura.removerComodo(id); removerEntrada(e); salas.delete(id); }
     for (const sala of Object.values(m.rooms)) {
       let e = salas.get(sala.id); if (!e) { e = novaEntrada(comodosC); salas.set(sala.id, e); }
@@ -441,9 +450,24 @@ export function criarCena(op: OpcoesDaCena): Cena {
         for (const [x, y] of decodificar(sala.cells)) e.placeholder.rect(ox + x * t, oy + y * t, t + 0.01, t + 0.01);
         e.placeholder.fill({ color: hexParaNumero(materialDe(sala.floor.material).base), alpha: 0.95 });
       }
-      const entrada = entradaDoComodo(m, sala, ctx);
+      const entrada = entradas.get(sala.id)!;
       const estilo = m.style.renderer, res = resolucaoDe(m, 'comodo');
       const alvo = e;
+      const partes = ladrilhos.get(sala.id);
+      if (partes) {
+        // Era um desenho só e cresceu: o antigo fica por baixo até os ladrilhos cobrirem (a entrada-mãe guarda só a cor do piso).
+        if (alvo.sprite) { alvo.sprite.destroy(); alvo.sprite = null; soltar(alvo.chaveTextura); alvo.chaveTextura = null; alvo.texAltura = null; cenaDeAltura.removerComodo(sala.id); }
+        alvo.chave = '';
+        if (!alvo.placeholder.visible) alvo.placeholder.visible = true;
+        for (const l of partes) {
+          const id = `${sala.id}|${l.id}`;
+          let parte = salas.get(id); if (!parte) { parte = novaEntrada(comodosC); salas.set(id, parte); }
+          // Sem prévia: o ladrilho sai em décimos de segundo, e a prévia refazia as paredes inteiras para ganhar quase nada.
+          const p = parte, naTela = visivel(...l.caixa);
+          pintar(p, chaveDoLadrilhoDoComodo(l, res, estilo), { tipo: 'comodo', entrada: l.entrada, res, estilo }, (s, r) => { s.position.set(r.origem[0], r.origem[1]); s.scale.set(1 / r.res); cenaDeAltura.sincronizarComodo(id, p.texAltura, r.origem, r.res); }, naTela ? 0 : 3, undefined, false, 'comodo', { caixa: l.caixa, prios: [0, 3] });
+        }
+        continue;
+      }
       let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
       { const t = m.grid.size, [ox, oy] = m.grid.offset; for (const [x, y] of decodificar(sala.cells)) { bx0 = Math.min(bx0, ox + x * t); by0 = Math.min(by0, oy + y * t); bx1 = Math.max(bx1, ox + (x + 1) * t); by1 = Math.max(by1, oy + (y + 1) * t); } }
       const comodoNaTela = bx0 === Infinity || visivel(bx0, by0, bx1, by1);
@@ -1054,6 +1078,7 @@ export function criarCena(op: OpcoesDaCena): Cena {
 
   return {
     raiz,
+    get pintandoNaTela() { let n = terrenoTimer ? 1 : 0; for (const p of pendentes.values()) if (visivel(...p.caixa)) n++; return n; },
     get pintando() { return pintandoAgora + op.baker.pendentes + (terrenoTimer ? 1 : 0) + (terrenoRefinoTimer ? 1 : 0); },
     pintarPreviaTerreno(pontos, raio, cor, alpha) {
       if (!pontos.length) return;

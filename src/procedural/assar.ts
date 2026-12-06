@@ -17,7 +17,7 @@ import { decodificar } from '../domain/celulas.ts';
 import type { Grade, Ponto } from '../domain/mapa.ts';
 import { contextoDe, criarTela, type Contexto, type Tela } from './canvas.ts';
 import { caixaDasPartes, espelharDescricao, type Descricao, type Parte } from './descricao.ts';
-import { materialDe, padraoDependeDaArea, tom } from './materiais.ts';
+import { materialDe, padraoDependeDaArea, tom, pisoAncorado } from './materiais.ts';
 import { fbm, valueNoise2D } from './ruido.ts';
 import { desfocarAlfa } from './desfocar.ts';
 import { SOMBRA_DE_CONTATO, sombrearMacico } from './macico.ts';
@@ -61,7 +61,8 @@ export function assarDescricao(d: Descricao, seed: number, res: number, estilo: 
   let altura: Tela | null = null;
   if (estilo.id !== 'pixel' && d.tipo === 'piso') {
     altura = criarTela(tela.width, tela.height);
-    const actx = contextoDe(altura);
+    // Emissão desfocada lê e grava a tela a cada parte: em memória, não na GPU.
+    const actx = contextoDe(altura, { willReadFrequently: d.partes.some(p => p.brilho && p.desfoque) });
     actx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
     desenharAlturaDasPartes(actx, d.partes, { res, ...(alturaReal !== undefined ? { teto: alturaReal } : {}) });
   }
@@ -94,6 +95,10 @@ export interface EntradaDoComodo {
   objetos: ObjetoNaFace[];
   /** Degraus do relevo (< 1 m) que cruzam o cômodo, em metros do mapa. */
   degraus?: { caminhos: Ponto[][]; drops: ('a' | 'b')[]; desnivel: number }[];
+  /** Assa só esta janela (metros do mapa, em múltiplos de 1/`res`): o ladrilho de um cômodo grande. O desenho é o mesmo do cômodo inteiro. */
+  janela?: [x0: number, y0: number, x1: number, y1: number];
+  /** A sala é um recorte que cresce (projetor com névoa): o piso que sai da caixa do cômodo é ancorado numa malha fixa, para não saltar a cada passo. */
+  ancorado?: boolean;
 }
 
 export { AMPLIACAO_NA_FACE, ampliarNaFace, profundidadeDaFace };
@@ -115,21 +120,32 @@ function caixaDoContorno(pts: readonly Ponto[]): { x0: number; y0: number; x1: n
 /** Ampliação de leitura dos objetos pendurados na face. */
 
 /** O cômodo inteiro numa tela: piso, sombra de contato com as paredes e, no estilo caixa, as faces internas. */
+/** Malha (m) em que se ancora o piso de um cômodo que cresce. */
+const MALHA_DO_PISO = 32;
+/** A área em que o material do piso é pintado. O medalhão é do centro da sala: esse não se ancora. */
+export function areaDoPisoDoComodo(e: Pick<EntradaDoComodo, 'piso' | 'ancorado'>, c: { x0: number; y0: number; x1: number; y1: number }): { x: number; y: number; w: number; h: number } {
+  const m = materialDe(e.piso.material);
+  if (!e.ancorado || pisoAncorado(m) || m.padrao === 'medalhao') return { x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0 };
+  const b = (v: number) => Math.floor(v / MALHA_DO_PISO) * MALHA_DO_PISO, t = (v: number) => Math.ceil(v / MALHA_DO_PISO) * MALHA_DO_PISO;
+  return { x: b(c.x0), y: b(c.y0), w: t(c.x1) - b(c.x0), h: t(c.y1) - b(c.y0) };
+}
+
 export function assarComodo(e: EntradaDoComodo, res: number, estilo: EstiloDeRaster): Assado {
   const grade: Grade = { size: e.grade.size, offset: e.grade.offset, kind: 'square', visible: false, snap: true, lineStyle: 'solid', color: 'auto', opacity: 0.1, lineWidth: 1 };
   const cells = decodificar(e.celulas);
   const caixa = e.outline && e.outline.length >= 3 ? caixaDoContorno(e.outline) : caixaDasCelulas({ grid: grade }, cells);
   if (!caixa) return { tela: criarTela(1, 1), altura: null, origem: [0, 0], res };
   const pixel = estilo.id === 'pixel', encaixe = (v: number) => (pixel ? Math.floor(v * res) / res : v);      // no Pixel a tela começa na grade de pixels
-  const x0 = encaixe(caixa.x0 - MARGEM_COMODO), y0 = encaixe(caixa.y0 - MARGEM_COMODO);
-  const tela = criarTela((caixa.x1 - x0 + MARGEM_COMODO) * res, (caixa.y1 - y0 + MARGEM_COMODO) * res), ctx = contextoDe(tela);
+  const j = e.janela, x0 = j ? j[0] : encaixe(caixa.x0 - MARGEM_COMODO), y0 = j ? j[1] : encaixe(caixa.y0 - MARGEM_COMODO);
+  const tela = j ? criarTela(Math.round((j[2] - j[0]) * res), Math.round((j[3] - j[1]) * res)) : criarTela((caixa.x1 - x0 + MARGEM_COMODO) * res, (caixa.y1 - y0 + MARGEM_COMODO) * res), ctx = contextoDe(tela);
   const base = () => ctx.setTransform(res, 0, 0, res, -x0 * res, -y0 * res);
   base();
+  const areaDoPiso = areaDoPisoDoComodo(e, caixa);
   const lacos = contornoDoComodo({ grid: grade }, cells, e.outline);
   const tracar = (c: Contexto = ctx) => { c.beginPath(); for (const laco of lacos) { c.moveTo(laco[0]!.a[0], laco[0]!.a[1]); for (const s of laco) c.lineTo(s.b[0], s.b[1]); c.closePath(); } };
 
   ctx.save(); tracar(); ctx.clip();
-  estilo.pintarMaterial(ctx, e.piso.material, { x: caixa.x0, y: caixa.y0, w: caixa.x1 - caixa.x0, h: caixa.y1 - caixa.y0 }, e.piso.seed, { res });
+  estilo.pintarMaterial(ctx, e.piso.material, areaDoPiso, e.piso.seed, { res });
   // Sombra de contato: o piso escurece junto das paredes.
   if (pixel) {
     // No Pixel é uma faixa dura de 2 pixels (3 no estilo sólido) junto da parede.
@@ -150,7 +166,7 @@ export function assarComodo(e: EntradaDoComodo, res: number, estilo: EstiloDeRas
     actx.save(); tracar(actx); actx.clip();
     actx.fillStyle = `rgb(${Math.round(PISO_NO_MAPA * 255)},0,0)`;
     actx.fillRect(caixa.x0, caixa.y0, caixa.x1 - caixa.x0, caixa.y1 - caixa.y0);
-    pintarAlturaDoMaterial(actx, e.piso.material, { x: caixa.x0, y: caixa.y0, w: caixa.x1 - caixa.x0, h: caixa.y1 - caixa.y0 }, e.piso.seed, { res });
+    pintarAlturaDoMaterial(actx, e.piso.material, areaDoPiso, e.piso.seed, { res });
     if (e.degraus?.length) pintarAlturaDegrausConstruidos(actx, e.degraus);
     actx.restore();
     // Piso que brilha (néon): as faixas claras emitem.
@@ -159,7 +175,9 @@ export function assarComodo(e: EntradaDoComodo, res: number, estilo: EstiloDeRas
   }
 
   if (e.estilo === 'box' && e.coberto !== false) {
-    const faces = calcularFacesDasParedes(lacos, e.paredes, { alturaPadrao: e.altura, wallFace: e.wallFace, papel: e.papel, aberturas: e.aberturas });
+    // No ladrilho, só as faces que o tocam (com folga para o enfeite que sai um pouco da face): desenhar a sala toda em cada um custava mais que o piso.
+    const todas = calcularFacesDasParedes(lacos, e.paredes, { alturaPadrao: e.altura, wallFace: e.wallFace, papel: e.papel, aberturas: e.aberturas });
+    const faces = j ? todas.filter(f => { const xs = f.quad.map(q => q[0]), ys = f.quad.map(q => q[1]); return Math.max(...xs) >= j[0] - 1 && Math.min(...xs) <= j[2] + 1 && Math.max(...ys) >= j[1] - 1 && Math.min(...ys) <= j[3] + 1; }) : todas;
     if (pixel) {
       const seedPapel = e.papel?.seed ?? 1;
       for (const f of faces) {
@@ -175,7 +193,7 @@ export function assarComodo(e: EntradaDoComodo, res: number, estilo: EstiloDeRas
         estilo,
         papelSeed: e.papel?.seed ?? 1,
         aberturas: e.aberturas,
-        objetos: e.objetos,
+        objetos: j ? e.objetos.filter(o => o.centro[0] >= j[0] - 5.5 && o.centro[0] <= j[2] + 5.5 && o.centro[1] >= j[1] - 5.5 && o.centro[1] <= j[3] + 5.5) : e.objetos,
         descrever: (receita, seed, params) => descreverReceita(receita, { seed, params }),
       });
     }

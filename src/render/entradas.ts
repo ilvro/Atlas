@@ -1,17 +1,17 @@
-import { codificar, type Faixa } from '../domain/celulas.ts';
+import { codificar, decodificar, type Faixa } from '../domain/celulas.ts';
 import type { Edificio } from '../domain/edificios.ts';
 import { pontoNoPoligono } from '../domain/formas-de-comodo.ts';
-import { arestasDeParede, comodoEm, comprimentoDaParede, indiceDeCelulas, normalParaDentro, pontoNaParede, salasDaAbertura, type ArestaUnitaria } from '../domain/geometria.ts';
+import { arestasDeParede, comodoEm, comprimentoDaParede, contornoDoComodo, indiceDeCelulas, normalParaDentro, pontoNaParede, salasDaAbertura, type ArestaUnitaria } from '../domain/geometria.ts';
 import type { Comodo, MapaAtlas, Objeto, Parede, Ponto } from '../domain/mapa.ts';
 import { FUNCOES_AO_AR_LIVRE, generoDe } from '../domain/presets.ts';
 import { alturaNaCelula, celulasForaDePatamares, corDaNeblinaDoRelevo, degrausDoRelevo, topoDoRelevo } from '../domain/relevo.ts';
 import { sombraDoSol } from '../domain/sol.ts';
 import { telhadoEfetivo, trechosDe } from '../domain/telhado-geometria.ts';
 import type { EntradaDeEscarpa } from '../procedural/escarpa.ts';
-import { MATERIAIS, materialDe } from '../procedural/materiais.ts';
+import { MATERIAIS, materialDe, pisoAncorado } from '../procedural/materiais.ts';
 import { hashDasTexturas, usaTextura } from '../procedural/texturas-carregadas.ts';
 import { ACERVO } from '../procedural/acervo.ts';
-import { MARGEM_ASSENTAMENTO, MARGEM_RELEVO, larguraDoDeclive, margensDoTerreno, type EntradaDeTerreno, type EntradaDoComodo } from '../procedural/assar.ts';
+import { areaDoPisoDoComodo, MARGEM_ASSENTAMENTO, MARGEM_RELEVO, larguraDoDeclive, margensDoTerreno, type EntradaDeTerreno, type EntradaDoComodo } from '../procedural/assar.ts';
 import type { EntradaDoTelhado, ParedeExternaDoTelhado, TrechoDoTelhado } from '../procedural/assar-telhado.ts';
 import { componentesDeFaixas, orientacaoDominante } from '../procedural/orientacao.ts';
 import { COLECAO, PPC_DO_PIXEL_ARQUIVO, RES_DA_COLECAO, fonteDoPixel, type ItemDaColecao } from '../procedural/colecao.ts';
@@ -438,6 +438,55 @@ export function pedidoDoObjeto(o: Objeto, res: number, genero = 'investigacao', 
   const item = itemDaColecao(o.source.assetId); if (!item) return null;
   return pedidoDoItem(item, ACERVO.pegadaDaFonte(o.source), harmoniza(o, item), res, genero, estilo, pixel);
 }
+/** Lado (m) do ladrilho de um cômodo grande, e a sobra que os vizinhos dividem (4 px a 64 px/m), para não abrir fresta com a câmera entre pixels. */
+const LADO_DO_COMODO = 8, SOBRA_DO_LADRILHO = 1 / 16;
+/** Cômodo até esta área (m² da caixa) é um desenho só. */
+const AREA_DE_UM_DESENHO = 150;
+export interface LadrilhoDoComodo { id: string; caixa: [number, number, number, number]; entrada: EntradaDoComodo; /** O que muda o desenho DESTE ladrilho: explorar longe dele não muda a chave. */ local: string }
+
+/**
+ * Divide um cômodo grande em ladrilhos, pintados em paralelo. Com `nevoa` (a sala que o projetor recebe é o recorte do explorado e cresce a
+ * cada passo) divide sempre: sem isso cada passo do grupo repintava a sala inteira no navegador de cada jogador. `null` = um desenho só.
+ */
+export function ladrilhosDoComodo(e: EntradaDoComodo, nevoa: boolean): LadrilhoDoComodo[] | null {
+  const t = e.grade.size, [ox, oy] = e.grade.offset, cells = decodificar(e.celulas);
+  const pts = e.outline && e.outline.length >= 3 ? e.outline : cells.flatMap(([x, y]): Ponto[] => [[ox + x * t, oy + y * t], [ox + (x + 1) * t, oy + (y + 1) * t]]);
+  if (!pts.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (!nevoa && (x1 - x0) * (y1 - y0) <= AREA_DE_UM_DESENHO) return null;
+  const entrada: EntradaDoComodo = nevoa ? { ...e, ancorado: true } : e, mat = materialDe(e.piso.material);
+  // O piso que sai da caixa do cômodo muda inteiro com ela, então ela entra na chave de todos os ladrilhos.
+  const area = pisoAncorado(mat) ? null : areaDoPisoDoComodo(entrada, { x0, y0, x1, y1 });
+  const grade = { size: t, offset: e.grade.offset, kind: 'square' as const, visible: false, snap: true, lineStyle: 'solid' as const, color: 'auto' as const, opacity: 0, lineWidth: 1 };
+  const segmentos = contornoDoComodo({ grid: grade }, cells, e.outline).flat();
+  const M = 1.5, saida: LadrilhoDoComodo[] = [];
+  for (let j = Math.floor((y0 - 0.4) / LADO_DO_COMODO); j * LADO_DO_COMODO < y1 + 0.4; j++) for (let i = Math.floor((x0 - 0.4) / LADO_DO_COMODO); i * LADO_DO_COMODO < x1 + 0.4; i++) {
+    const a: [number, number, number, number] = [i * LADO_DO_COMODO, j * LADO_DO_COMODO, (i + 1) * LADO_DO_COMODO, (j + 1) * LADO_DO_COMODO];
+    const toca = (ax: number, ay: number, bx: number, by: number, m = M) => Math.max(ax, bx) >= a[0] - m && Math.min(ax, bx) <= a[2] + m && Math.max(ay, by) >= a[1] - m && Math.min(ay, by) <= a[3] + m;
+    const celulas = cells.filter(([x, y]) => toca(ox + x * t, oy + y * t, ox + (x + 1) * t, oy + (y + 1) * t));
+    if (!celulas.length) continue;
+    // Com névoa a parede também cresce a cada passo: só o trecho perto do ladrilho conta (a ponta distante mudaria a chave da parede toda).
+    const aparar = (q: Ponto, r: Ponto): Ponto[] => {
+      if (!nevoa || (Math.abs(q[0] - r[0]) > 1e-6 && Math.abs(q[1] - r[1]) > 1e-6)) return [q, r];
+      const c = (p: Ponto): Ponto => [Math.min(a[2] + M, Math.max(a[0] - M, p[0])), Math.min(a[3] + M, Math.max(a[1] - M, p[1]))];
+      return [c(q), c(r)];
+    };
+    const paredes = (e.paredes ?? []).flatMap(p => p.path.slice(1).flatMap((r, k) => (toca(p.path[k]![0], p.path[k]![1], r[0], r[1]) ? [[p.height, p.material ?? 0, p.kind ?? 0, aparar(p.path[k]!, r)]] : [])));
+    const perto = (p: Ponto, r: number) => toca(p[0], p[1], p[0], p[1], r);
+    const local = JSON.stringify([
+      a, e.grade, e.piso, e.papel, e.wallFace ?? 0, e.coberto ?? 1, e.estilo, e.altura, area, entrada.ancorado ? 1 : 0, e.outline ?? 0, codificar(celulas),
+      segmentos.filter(s => toca(s.a[0], s.a[1], s.b[0], s.b[1])).map(s => aparar(s.a, s.b)),
+      paredes,
+      e.paredes === undefined ? 0 : 1,
+      e.aberturas.filter(o => perto(o.centro, M + o.largura / 2)), e.objetos.filter(o => perto(o.centro, M + 5)), e.degraus ?? 0,
+    ]);
+    saida.push({ id: `${i},${j}`, caixa: a, local, entrada: { ...entrada, janela: [a[0] - SOBRA_DO_LADRILHO, a[1] - SOBRA_DO_LADRILHO, a[2] + SOBRA_DO_LADRILHO, a[3] + SOBRA_DO_LADRILHO] } });
+  }
+  return saida;
+}
+export const chaveDoLadrilhoDoComodo = (l: LadrilhoDoComodo, res: number, estilo: IdDoEstilo = 'illustrated'): string => `${estilo}|cl|${res}|${l.local}`;
+
 export const chaveDoComodo = (e: EntradaDoComodo, res: number, estilo: IdDoEstilo = 'illustrated'): string => `${estilo}|c|${res}|${JSON.stringify(e)}`;
 /** Com textura (só no Ilustrado) a chave leva o hash do catálogo: trocar um WebP invalida o cache. Sem textura a chave não muda. */
 export const chaveDoTerreno = (e: EntradaDeTerreno, res: number, estilo: IdDoEstilo = 'illustrated'): string => `${estilo}|t|${res}|${JSON.stringify(e)}${estilo === 'illustrated' && usaTextura(e) ? `|tx${hashDasTexturas()}` : ''}`;
