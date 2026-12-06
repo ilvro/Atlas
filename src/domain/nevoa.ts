@@ -31,8 +31,10 @@ const RECEITAS_DOCUMENTOS_DINAMICOS = new Set([
  * Indica se o objeto representa um detalhe dinâmico/documento (pista, nota, item solto sobre mesa ou papelada)
  * que só deve ficar visível dentro da linha de visão ativa dos jogadores, sumindo na memória escurecida.
  */
-export function objetoDinamicoDeVisao(o: Pick<Objeto, 'elevation' | 'interaction' | 'source'>): boolean {
-  if (o.interaction?.kind === 'clue' || o.interaction?.kind === 'note') return true;
+export function objetoDinamicoDeVisao(o: Pick<Objeto, 'elevation' | 'interaction' | 'source'> & Partial<Pick<Objeto, 'blocks'>>): boolean {
+  if (o.interaction?.kind === 'clue') return true;
+  // Nota em coisa fixa (mural, altar, estátua) é cenário: não pode sumir e voltar conforme o olhar.
+  if (o.interaction?.kind === 'note' && o.elevation !== 'wall' && !o.blocks?.move) return true;
   if (o.elevation === 'table') return true;
   if (o.source.kind === 'recipe' && RECEITAS_DOCUMENTOS_DINAMICOS.has(ACERVO.idDaFonte(o.source))) return true;
   return false;

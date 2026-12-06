@@ -6,6 +6,7 @@ import { descreverReceita, receitaDe } from '../../src/procedural/receitas/index
 import { RECEITAS_DA_TUMBA } from '../../src/procedural/receitas/tumba.ts';
 import { RECEITAS_DOS_RASTROS } from '../../src/procedural/receitas/tumba-rastros.ts';
 import { aplicarComando } from '../../src/state/comandos.ts';
+import { objetoDinamicoDeVisao } from '../../src/domain/nevoa.ts';
 import { Kit } from '../../scripts/exemplos/kit.ts';
 
 test('tumba: toda receita está no acervo, tem família e é determinística', () => {
@@ -54,4 +55,9 @@ test('tumba: a chama do archote segue a luz, acesa por jogador ou por momento', 
   let m = k.construir(); assert.deepEqual(ver(m), [0, false, false]);
   m = aplicarComando(m, { tipo: 'interagir', id: o }); assert.deepEqual(ver(m), [1, true, true]);
   m = aplicarComando(m, { tipo: 'luz.estado', ids: [l], acao: 'desligar' }); assert.deepEqual(ver(m), [0, false, false]);
+});
+test('nota em mural ou em objeto que bloqueia é cenário; em objeto solto some fora da visão', () => {
+  const nota = { kind: 'note' as const, on: false, targets: [], sound: null, clue: null }, source = { kind: 'recipe' as const, recipe: 'altar', seed: 1, params: {} };
+  const d = (elevation: 'floor' | 'wall', move: boolean) => objetoDinamicoDeVisao({ elevation, interaction: nota, source, blocks: { move, sight: false } });
+  assert.equal(d('floor', true), false); assert.equal(d('wall', false), false); assert.equal(d('floor', false), true);
 });

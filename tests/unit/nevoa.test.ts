@@ -292,7 +292,7 @@ test('objetoDinamicoDeVisao identifica documentos, pistas, notas e itens de mesa
   });
   const nota = novoObjeto([4, 4], {
     source: { kind: 'recipe', recipe: 'caixa', seed: 1, params: {} },
-    interaction: { kind: 'note', on: false, targets: [], sound: null, clue: null, note: 'segredo' },
+    interaction: { kind: 'note', on: false, targets: [], sound: null, clue: null, note: 'segredo' }, blocks: { move: false, sight: false },
   });
   const itemMesa = novoObjeto([4, 4], { source: { kind: 'recipe', recipe: 'livro.aberto', seed: 1, params: {} }, elevation: 'table' });
   const papeisChao = novoObjeto([4, 4], { source: { kind: 'recipe', recipe: 'papeis', seed: 1, params: {} }, elevation: 'floor' });
