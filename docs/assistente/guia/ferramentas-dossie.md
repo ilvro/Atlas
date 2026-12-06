@@ -62,7 +62,8 @@ Parâmetros:
 - `campos`:
   - **Ameaça `original`**: `nome`, `subtitulo`, `vd`, `pv`, `pvMax`, `defesa`, `fortitude`, `reflexos`, `vontade`, `deslocamento`, `dtPresenca`, `atributos`, `pericias`, `resistencias`, `vulnerabilidades`, `imunidades`, `elementos`, `acoes`, `tipo`, `tamanho`, `notas`, `favorita`.
   - **Ameaça `ordem2`**: `nome`, `nivel`, `pv`, `pvMax`, `rd`, `elementos`, `atributos`, `pericias`, `ataques`, `habilidades`, `imunidades`, `presenca`, `enigma`, `enigmaResolvido`, `investigacao`, `descricao`, `estrategia`, `notas`, `layout`, `favorita`.
-  - **Personagem `ordem2`**: `nome`, `ocupacao`, `historia`, `perfil`, `nivel`, `ambientacao`, `atributos`, `pericias` (atualiza/adiciona `[{ nome, dado }]`), `cards` (substitui lista de cards), `adicionarCard` (`{ titulo, subtitulo?, texto?, tipo?: "habilidade"|"item", espacos? }`), `pv`, `pvMax`, `pd`, `pdMax`, `favorita`.
+  - **Personagem `ordem2`**: `nome`, `ocupacao`, `historia`, `perfil`, `nivel`, `ambientacao`, `atributos`, `pericias` (atualiza/adiciona `[{ nome, dado }]`), `cards` (substitui lista de cards), `adicionarCard` (`{ titulo, subtitulo?, texto?, custo?, tipo?: "habilidade"|"item"|"ritual", espacos?, ritual? }`), `editarCard` (edita um único card por `id`, `alvo` ou `titulo`, com `{ id?, alvo?, titulo?, novoTitulo?, subtitulo?, texto?, custo?, tipo?, espacos?, ritual? }`; em rituais, `ritual` faz mescla parcial), `pv`, `pvMax`, `pd`, `pdMax`, `favorita`.
+    - Objeto `ritual` (para `tipo: "ritual"`): `{ elementos?: ["sangue"|"morte"|"conhecimento"|"energia"] (1 ou 2; sem Medo), circulo?: 1..4, modo?: "invocacao"|"rito", sigilo?: { numero: "I".."VI", leitura? } | null, alcance?, faixa?, efeitos?: [{ nome, texto, bonus?: "circulo"|número }], leituras?: [{ nome, texto }], troca?: { sigilo: "I".."VI", nome?, texto? } | null, etapas?: [{ nome, pericia }] (só rito), oferendas?, apresentacao?: "secreto"|"oculto"|"revelado" }`.
   - **Personagem `original`**: `nome`, `jogador`, `historia`, `classe`, `trilha`, `origem`, `nex`, `atributos`, `pv`, `pe`, `san`, `favorita`.
 
 ## dossie_ficha_remover
@@ -87,7 +88,7 @@ Remove uma pasta personalizada por `pasta` (id ou nome). Recusa pastas de sistem
 
 ## dossie_ficha_ler
 
-Lê uma ficha em resumo legível: nome, sistema, pasta, atributos, PV/PD, perícias, cards e, para ameaça, VD/nível, elementos, RD/defesa, ataques, habilidades, presença, enigma e investigação.
+Lê uma ficha em resumo legível: nome, sistema, pasta, atributos, PV/PD, perícias, cards (`id`, `titulo`, `tipo`: `habilidade | item | ritual`, e nos rituais também `custo`, `texto` e `ritual`) e, para ameaça, VD/nível, elementos, RD/defesa, ataques, habilidades, presença, enigma e investigação.
 
 Parâmetros:
 
