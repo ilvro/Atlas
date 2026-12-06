@@ -26,7 +26,7 @@ async function esperarCacheAssentar(page: Page): Promise<number> {
     page.evaluate(
       () =>
         new Promise<number>(resolver => {
-          const req = indexedDB.open('atlas-assados-v1', 1);
+          const req = indexedDB.open('atlas-assados-v2', 1);
           req.onupgradeneeded = () => {
             if (!req.result.objectStoreNames.contains('assados')) {
               req.result.createObjectStore('assados', { keyPath: 'chaveHash' });

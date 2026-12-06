@@ -1,9 +1,19 @@
 import { abrirBanco, promessa, transacao } from '#mesa';
 import type { PedidoDeBake, ResultadoDeBake } from './executar.ts';
 
-export const NOME_BANCO_ASSADOS = 'atlas-assados-v1';
+export const NOME_BANCO_ASSADOS = 'atlas-assados-v2';
+/** O banco antigo guardava o índice junto das imagens; não se aproveita e é apagado na primeira abertura. */
+const BANCO_ANTIGO = 'atlas-assados-v1';
 export const VERSAO_BANCO_ASSADOS = 1;
 export const STORE_ASSADOS = 'assados';
+/**
+ * O índice (tamanho, último uso e versão) vive à parte das imagens. Varrer o banco ou marcar um uso só toca nele: com as imagens juntas,
+ * um cache cheio lia centenas de MB a cada gravação, e as leituras do próximo mapa esperavam na fila (um minuto para abrir).
+ */
+export const STORE_INDICE = 'indice';
+interface RegistroDoIndice { chaveHash: string; bytes: number; usadoEm: number; versao: string }
+/** Ao despejar, desce até esta fração do limite, para não despejar de novo a cada gravação. Limites minúsculos (testes) são exatos. */
+const FOLGA_DO_DESPEJO = 0.9;
 export const LIMITE_CACHE_ASSADOS_BYTES = 400 * 1024 * 1024;
 
 export interface RegistroAssado {
@@ -159,14 +169,14 @@ export async function bitmapParaPng(bmp: ImageBitmap): Promise<Blob> {
   throw new Error('Sem Canvas para codificar PNG.');
 }
 
-function percorrerIndiceUsadoEm(store: IDBObjectStore, aoItem: (reg: RegistroAssado) => void): Promise<void> {
+function percorrerIndiceUsadoEm(store: IDBObjectStore, aoItem: (reg: RegistroDoIndice) => void): Promise<void> {
   return new Promise((resolver, rejeitar) => {
     const origem = store.indexNames.contains('usadoEm') ? store.index('usadoEm') : store;
     const pedido = origem.openCursor();
     pedido.onsuccess = () => {
       const cursor = pedido.result;
       if (!cursor) { resolver(); return; }
-      aoItem(cursor.value as RegistroAssado);
+      aoItem(cursor.value as RegistroDoIndice);
       cursor.continue();
     };
     pedido.onerror = () => rejeitar(pedido.error ?? new Error('Falha ao percorrer cache.'));
@@ -174,6 +184,29 @@ function percorrerIndiceUsadoEm(store: IDBObjectStore, aoItem: (reg: RegistroAss
 }
 
 const GRAVACOES_ENTRE_VARREDURAS = 64;
+
+/**
+ * No banco as imagens vão como bytes, nunca como `Blob`: no WebKitGTK, apagar ou sobrescrever qualquer registro de um banco com `Blob`s custa
+ * proporcional a quantos há (46 ms com 6 mil; com bytes, 1 ms), e despejar o cache cheio travava o próximo mapa por um minuto.
+ */
+type Guardado = Omit<RegistroAssado, 'cor' | 'altura' | 'agua' | 'normal' | 'fachada' | 'usadoEm' | 'bytes'> & {
+  cor: ArrayBuffer; altura: ArrayBuffer | null; agua: { png: ArrayBuffer; res: number; origem?: [number, number] } | null; normal?: ArrayBuffer | null; fachada?: ArrayBuffer | null; bytes: number;
+};
+const png = (b: ArrayBuffer): Blob => new Blob([b], { type: 'image/png' });
+async function paraGuardar(r: RegistroAssado): Promise<Guardado> {
+  const b = (x: Blob | null | undefined) => (x ? x.arrayBuffer() : Promise.resolve(null));
+  const [cor, altura, agua, normal, fachada] = await Promise.all([r.cor.arrayBuffer(), b(r.altura), b(r.agua?.blob), b(r.normal), b(r.fachada)]);
+  return {
+    chaveHash: r.chaveHash, cor, altura, origem: r.origem, res: r.res, bytes: r.bytes,
+    agua: r.agua && agua ? { png: agua, res: r.agua.res, ...(r.agua.origem ? { origem: r.agua.origem } : {}) } : null,
+    ...(r.normal !== undefined ? { normal } : {}), ...(r.fachada !== undefined ? { fachada } : {}),
+  };
+}
+const doGuardado = (g: Guardado, usadoEm: number): RegistroAssado => ({
+  chaveHash: g.chaveHash, cor: png(g.cor), altura: g.altura ? png(g.altura) : null, origem: g.origem, res: g.res, bytes: g.bytes, usadoEm,
+  agua: g.agua ? { blob: png(g.agua.png), res: g.agua.res, ...(g.agua.origem ? { origem: g.agua.origem } : {}) } : null,
+  ...(g.normal !== undefined ? { normal: g.normal ? png(g.normal) : null } : {}), ...(g.fachada !== undefined ? { fachada: g.fachada ? png(g.fachada) : null } : {}),
+});
 
 export function criarCacheDeAssados(opcoes: OpcoesCacheDeAssados = {}): CacheDeAssados {
   const nomeBanco = opcoes.nomeBanco ?? NOME_BANCO_ASSADOS;
@@ -207,11 +240,11 @@ export function criarCacheDeAssados(opcoes: OpcoesCacheDeAssados = {}): CacheDeA
           try {
             const banco = await abrir();
             if (!banco) return;
-            await transacao(banco, [STORE_ASSADOS], 'readwrite', async tx => {
-              const store = tx.objectStore(STORE_ASSADOS);
+            await transacao(banco, [STORE_INDICE], 'readwrite', async tx => {
+              const store = tx.objectStore(STORE_INDICE);
               await Promise.all(
                 [...lote.entries()].map(async ([k, ts]) => {
-                  const atual = (await promessa(store.get(k))) as RegistroAssado | undefined;
+                  const atual = (await promessa(store.get(k))) as RegistroDoIndice | undefined;
                   if (atual) {
                     atual.usadoEm = ts;
                     await promessa(store.put(atual));
@@ -241,10 +274,11 @@ export function criarCacheDeAssados(opcoes: OpcoesCacheDeAssados = {}): CacheDeA
       bancoPromise = abrirBanco(
         nomeBanco,
         VERSAO_BANCO_ASSADOS,
-        [{ nome: STORE_ASSADOS, chave: 'chaveHash', indices: [{ nome: 'usadoEm', caminho: 'usadoEm' }] }],
+        [{ nome: STORE_ASSADOS, chave: 'chaveHash' }, { nome: STORE_INDICE, chave: 'chaveHash', indices: [{ nome: 'usadoEm', caminho: 'usadoEm' }] }],
         idb,
       ).then(b => {
         bancoAberto = b;
+        if (nomeBanco === NOME_BANCO_ASSADOS) try { idb.deleteDatabase(BANCO_ANTIGO); } catch { /* fica para a próxima */ }
         b.onversionchange = () => {
           b.close();
           bancoAberto = null;
@@ -274,12 +308,12 @@ export function criarCacheDeAssados(opcoes: OpcoesCacheDeAssados = {}): CacheDeA
       if (!banco) return null;
       const chaveHash = await hashChave(versao, chave);
       const reg = await transacao(banco, [STORE_ASSADOS], 'readonly', tx =>
-        promessa(tx.objectStore(STORE_ASSADOS).get(chaveHash)) as Promise<RegistroAssado | undefined>,
+        promessa(tx.objectStore(STORE_ASSADOS).get(chaveHash)) as Promise<Guardado | undefined>,
       );
       if (!reg) return null;
       const tocado = agora();
       const toque = agendarToque(chaveHash, tocado);
-      return { reg: { ...reg, usadoEm: tocado }, toque };
+      return { reg: doGuardado(reg, tocado), toque };
     } catch {
       return null;
     }
@@ -352,46 +386,43 @@ export function criarCacheDeAssados(opcoes: OpcoesCacheDeAssados = {}): CacheDeA
         usadoEm: agora(),
       };
 
+      const guardado = await paraGuardar(registro);
       // Gravações em série: o total em memória só vale se uma gravação termina antes da próxima ler.
       const turno = gravacoesEmSerie.then(async () => {
         try {
-          await transacao(banco, [STORE_ASSADOS], 'readwrite', async tx => {
-            const store = tx.objectStore(STORE_ASSADOS);
-            const existente = (await promessa(store.get(chaveHash))) as RegistroAssado | undefined;
+          await transacao(banco, [STORE_ASSADOS, STORE_INDICE], 'readwrite', async tx => {
+            const store = tx.objectStore(STORE_ASSADOS), indice = tx.objectStore(STORE_INDICE);
+            const existente = (await promessa(indice.get(chaveHash))) as RegistroDoIndice | undefined;
             const bytesExistente = existente?.bytes ?? 0;
             // O total só é varrido uma vez por conexão; depois é mantido em memória.
-            // A cada tantas gravações recalcula, para absorver o que outra aba gravou ou apagou.
+            // A cada tantas gravações recalcula, para absorver o que outra aba ou outro worker gravou ou apagou.
             if (totalBytesEstimado === null || ++gravacoesDesdeVarredura > GRAVACOES_ENTRE_VARREDURAS) {
               gravacoesDesdeVarredura = 0;
               let soma = 0;
-              await percorrerIndiceUsadoEm(store, reg => { soma += reg.bytes; });
+              await percorrerIndiceUsadoEm(indice, reg => { soma += reg.bytes; });
               totalBytesEstimado = soma;
             }
             let novoTotal = totalBytesEstimado - bytesExistente + bytes;
             if (novoTotal > limiteBytes) {
-              // Só então vale o custo de varrer o índice para escolher as vítimas (LRU).
-              const entradas: { chaveHash: string; bytes: number; usadoEm: number }[] = [];
+              // Vítimas: primeiro o que é de outra versão dos pintores (nunca mais será lido), depois o menos usado.
+              const entradas: RegistroDoIndice[] = [];
               let total = 0;
-              await percorrerIndiceUsadoEm(store, reg => {
+              await percorrerIndiceUsadoEm(indice, reg => {
                 if (reg.chaveHash === chaveHash) return;
-                entradas.push({ chaveHash: reg.chaveHash, bytes: reg.bytes, usadoEm: reg.usadoEm });
+                entradas.push(reg);
                 total += reg.bytes;
               });
-              if (!store.indexNames.contains('usadoEm')) {
-                entradas.sort((a, b) => a.usadoEm - b.usadoEm);
-              }
-              const apagar: string[] = [];
-              for (let i = 0; i < entradas.length && total + bytes > limiteBytes; i++) {
+              entradas.sort((a, b) => Number(a.versao === versao) - Number(b.versao === versao) || a.usadoEm - b.usadoEm);
+              const alvo = limiteBytes >= 10 * 1024 * 1024 ? limiteBytes * FOLGA_DO_DESPEJO : limiteBytes;
+              if (total + bytes > limiteBytes) for (let i = 0; i < entradas.length && total + bytes > alvo; i++) {
                 const vitima = entradas[i]!;
-                apagar.push(vitima.chaveHash);
+                store.delete(vitima.chaveHash); indice.delete(vitima.chaveHash);
                 total -= vitima.bytes;
-              }
-              if (apagar.length > 0) {
-                await Promise.all(apagar.map(k => promessa(store.delete(k))));
               }
               novoTotal = total + bytes;
             }
-            await promessa(store.put(registro));
+            indice.put({ chaveHash, bytes, usadoEm: registro.usadoEm, versao } satisfies RegistroDoIndice);
+            await promessa(store.put(guardado));
             totalBytesEstimado = novoTotal;
           });
         } catch (e) {

@@ -325,3 +325,23 @@ test('ativação do cache persistente: desligado em dev sem ?cache=1, ligado com
   assert.equal(cachePersistenteAtivo(true, '', '#/mapa/1?cache=1'), true);
   assert.equal(cachePersistenteAtivo(false, ''), true);
 });
+
+test('o despejo tira primeiro o que é de outra versão dos pintores, e as imagens vão ao banco como bytes', async () => {
+  const idb = new IDBFactory(), base = { idb, limiteBytes: 1000, decodificar: decodificadorFalso, codificar: codificadorFalso };
+  const img = (n: number) => ({ cor: blobDeTamanho(n), altura: null, agua: null, origem: [0, 0] as [number, number], res: 32 });
+  const velha = criarCacheDeAssados({ ...base, versao: 'velha', agora: () => 900 });
+  await velha.gravarBruto('v', img(400)); velha.fechar();
+  let t = 10;
+  const nova = criarCacheDeAssados({ ...base, versao: 'nova', agora: () => t });
+  await nova.gravarBruto('a', img(400)); t = 20;
+  await nova.gravarBruto('b', img(400));      // passa do limite: sai a da versão velha, embora usada por último
+  assert.ok(await nova.obterBruto('a')); assert.ok(await nova.obterBruto('b'));
+  const lido = await nova.obterBruto('a');
+  assert.ok(lido!.cor instanceof Blob); assert.equal(lido!.cor.size, 400);
+  nova.fechar();
+  const db = await new Promise<IDBDatabase>((r, j) => { const q = idb.open('atlas-assados-v2'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
+  const regs = await new Promise<{ cor: unknown }[]>(r => { const q = db.transaction('assados').objectStore('assados').getAll(); q.onsuccess = () => r(q.result); });
+  assert.equal(regs.length, 2);
+  for (const reg of regs) assert.equal(Object.prototype.toString.call(reg.cor), '[object ArrayBuffer]');
+  db.close();
+});
