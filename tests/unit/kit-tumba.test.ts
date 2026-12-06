@@ -39,3 +39,8 @@ test('kit: andar leva cômodos, portas, objetos, luzes e regiões para o andar a
   assert.ok(m.rooms[livre]!.outline!.length === 4 && m.rooms[livre]!.cells.length > 0);
   assert.throws(() => k.andar('nenhum'), /andar desconhecido/);
 });
+test('tumba: o entalhe usa o polígono pedido (milésimos) e o inválido cai no padrão', () => {
+  const d = (entalhe: unknown) => descreverReceita('entalhe-no-chao', { seed: 3, params: { entalhe } });
+  assert.notDeepEqual(d([-900, -900, 900, -900, 0, 900]), d(undefined));
+  for (const ruim of ['x', [1, 2], [0, 0, NaN, 1, 2, 2], [0, 0, 5000, 1, 2, 2]]) assert.deepEqual(d(ruim), d(undefined));
+});

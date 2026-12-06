@@ -217,7 +217,7 @@ export const FAMILIAS: readonly Familia[] = [
   f('religiao', 'pilar-de-tumba', 'Pilar de tumba', ['pilar-de-tumba'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'ampulheta', 'Ampulheta', ['ampulheta-em-pedestal'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'espelho-de-latao', 'Espelho de latão', ['espelho-de-latao'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
-  f('religiao', 'piso-de-tumba', 'Piso de tumba', ['piso-de-balanca', 'inscricao-no-chao'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'piso-de-tumba', 'Piso de tumba', ['piso-de-balanca', 'inscricao-no-chao', 'entalhe-no-chao', 'roda-solar'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'porta-de-pedra', 'Porta de pedra', ['porta-de-pedra', 'verga-com-sigilo'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'guardiao-de-tumba', 'Guardião de tumba', ['estatua-de-boca-costurada', 'mumia-entrelacada'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'monte-de-moedas', 'Monte de ouro', ['monte-de-moedas'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),

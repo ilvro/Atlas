@@ -271,7 +271,7 @@ function corpoSeco(seed: number): Parte[] {
 function desabamento(seed: number, C: number, L: number): Parte[] {
   const r = mulberry32(seed), ps: Parte[] = [], dentro = () => { const a = r() * 6.28, d = Math.sqrt(r()); return [Math.cos(a) * d * (C / 2 - 0.4), Math.sin(a) * d * (L / 2 - 0.4), d] as const; };
   sombraNoChao(ps, bolha(0, 0, C / 2 - 0.2, L / 2 - 0.2, 30, 0.12, r), 0.02, '#1a120a', 0.7);
-  ps.push(poli(bolha(0, 0, C / 2 - 0.25, L / 2 - 0.25, 40, 0.1, r), tom(ARENITO.sombra, -0.25), 0.05, { ...S, alfa: 0.85, detalhe: 1 }));
+  ps.push(poli(bolha(0, 0, C / 2 - 0.25, L / 2 - 0.25, 40, 0.1, r), tom(ARENITO.sombra, -0.25), 0.05, { ...S, alfa: 0.8, desfoque: 0.18, detalhe: 1 }));
   for (let k = 0; k < Math.min(160, C * L * 2.4); k++) { const [x, y] = dentro(); ps.push(poli(bolha(x, y, 0.06 + r() * 0.12, 0.05 + r() * 0.1, 6, 0.3, r), tom(ARENITO.base, (r() - 0.6) * 0.5), 0.08, { contorno: 'leve', semSombra: true, detalhe: 2 })); }
   const n = Math.min(90, inteiro(C * L * 1.1));
   const pedras = Array.from({ length: n }, () => { const [x, y, d] = dentro(); return { x, y, d, s: (0.22 + r() * 0.5) * (1.1 - d * 0.5) }; }).sort((a, b) => b.d - a.d);
@@ -286,23 +286,55 @@ function desabamento(seed: number, C: number, L: number): Parte[] {
 /** Areia que o tempo soprou para dentro: mancha macia, ondulada, com a crista clara para o noroeste. */
 function areiaSoprada(seed: number, C: number, L: number, forca: number): Parte[] {
   const r = mulberry32(seed), ps: Parte[] = [];
-  for (let k = 0; k < 5; k++) { const e = 0.96 - k * 0.15; ps.push(poli(bolha((r() - 0.5) * C * 0.03, (r() - 0.5) * L * 0.03, C / 2 * e, L / 2 * e, 30, 0.07, r), tom(AREIA, -0.1 + k * 0.05), 0.006 + k * 0.001, { ...S, alfa: 0.46 * forca, desfoque: Math.min(C, L) * 0.03, detalhe: 1 })); }
+  for (let k = 0; k < 5; k++) { const e = 0.82 - k * 0.12; ps.push(poli(bolha((r() - 0.5) * C * 0.03, (r() - 0.5) * L * 0.03, C / 2 * e, L / 2 * e, 30, 0.07, r), tom(AREIA, -0.1 + k * 0.05), 0.006 + k * 0.001, { ...S, alfa: 0.46 * forca, desfoque: Math.min(0.28, Math.min(C, L) * 0.06), detalhe: 1 })); }
   for (let k = 0; k < Math.min(60, C * L * 0.9); k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 0.7, x = Math.cos(a) * d * C / 2, y = Math.sin(a) * d * L / 2, l = 0.35 + r() * 0.7, p = [x - l, y + 0.05, x - l * 0.3, y - 0.04, x + l * 0.4, y + 0.05, x + l, y - 0.01]; ps.push(tira(p.map((v, i) => (i % 2 ? v + 0.035 : v)), 0.05, tom(AREIA, -0.36), 0.014, { ...S, alfa: 0.4 * forca, detalhe: 2 }, 0.1), tira(p, 0.04, tom(AREIA, 0.24), 0.015, { ...S, alfa: 0.5 * forca, detalhe: 2 }, 0.1)); }
   for (let k = 0; k < Math.min(140, C * L * 3); k++) { const a = r() * 6.28, d = Math.sqrt(r()) * 0.95; ps.push(elipse(Math.cos(a) * d * C / 2, Math.sin(a) * d * L / 2, 0.04, 0.03, r() < 0.5 ? tom(AREIA, -0.35) : tom(AREIA, 0.3), 0.016, { ...O, alfa: 0.6 * forca, detalhe: 3 })); }
   return ps;
 }
 
 /** Sarcófago real aberto: a caixa de pedra vista de cima, vazia, com o disco negro de coroa espinhosa entalhado no fundo e a placa de ouro. */
-function sarcofagoVazio(seed: number, placa: boolean): Parte[] {
+/** O polígono de um entalhe livre (`params.entalhe`: pontos inteiros de −1000 a 1000, buracos em sentido oposto), ou `null`. */
+const entalheDe = (p: Record<string, unknown>): number[] | null => (Array.isArray(p.entalhe) && p.entalhe.length >= 6 && p.entalhe.length % 2 === 0 && p.entalhe.length <= 16_000 && p.entalhe.every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1200) ? (p.entalhe as number[]).map(v => v / 1000) : null);
+const CRUZ = [-0.12, -0.9, 0.12, -0.9, 0.12, -0.12, 0.9, -0.12, 0.9, 0.12, 0.12, 0.12, 0.12, 0.9, -0.12, 0.9, -0.12, 0.12, -0.9, 0.12, -0.9, -0.12, -0.12, -0.12];
+/** Um sinal cavado na pedra: a aresta de baixo apanha luz, a de cima fica na sombra, e o fundo do sulco é escuro. */
+function entalhar(ps: Parte[], pts: readonly number[], cx: number, cy: number, R: number, z: number, t: Tons, alfa: number): void {
+  const p = (d: number) => pts.map((v, i) => v * R + (i % 2 ? cy : cx) + d), e = Math.max(0.012, R * 0.013);
+  ps.push(poli(p(e), t.brilho, z, { ...S, alfa: alfa * 0.7, detalhe: 1 }), poli(p(-e * 0.7), t.nanquim, z + 0.001, { ...S, alfa: alfa * 0.6, detalhe: 1 }), poli(p(0), tom(t.nanquim, 0.06), z + 0.002, { ...S, alfa, detalhe: 1 }));
+}
+
+/** Entalhe no chão, gasto pelos passos: manchas de pó claro cobrem trechos do sulco. */
+function entalheNoChao(seed: number, D: number, pts: readonly number[], gasto: number): Parte[] {
+  const r = mulberry32(seed), ps: Parte[] = [];
+  entalhar(ps, pts, 0, 0, D / 2, 0.006, ARENITO, 0.9 - gasto * 0.3);
+  for (let k = 0; k < 14 * gasto; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * D * 0.38, s = D * (0.05 + r() * 0.06); ps.push(poli(bolha(Math.cos(a) * d, Math.sin(a) * d, s, s * 0.7, 12, 0.25, r), '#c4a273', 0.01, { ...S, alfa: 0.5, desfoque: s * 0.3, detalhe: 2 })); }
+  return ps;
+}
+
+/** Roda solar embutida no piso: disco vermelho-ocre, raios finos e doze casas quadradas em volta, uma por hora. */
+function rodaSolar(seed: number, D: number): Parte[] {
+  const r = mulberry32(seed), ps: Parte[] = [], R = D / 2, z = 0.004, sup: Partial<Parte> = { ...S, detalhe: 1 };
+  ps.push(elipse(0, 0, D, D, '#5e3a1c', z, sup), elipse(0, 0, D * 0.975, D * 0.975, '#dcb984', z + 0.001, sup), tira(anel(0, 0, R * 0.9, R * 0.9, 72), R * 0.02, '#8a4a20', z + 0.002, sup));
+  for (let k = 0; k < 72; k++) { const a = k * Math.PI / 36, c = Math.cos(a), s = Math.sin(a), l = k % 6 === 0 ? 0.62 : k % 3 === 0 ? 0.56 : 0.48; ps.push(tira([c * R * 0.26, s * R * 0.26, c * R * l, s * R * l], R * (k % 6 === 0 ? 0.026 : 0.01), k % 6 === 0 ? '#6e2c14' : k % 3 === 0 ? AZUL : '#9a6a34', z + 0.003, { ...sup, alfa: 0.85 }, k % 6 ? 0.2 : 1)); }
+  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, f = quadro(Math.cos(a) * R * 0.74, Math.sin(a) * R * 0.74, a); ps.push(poli(retR(f, 0, 0, R * 0.13, R * 0.13), '#6e2c14', z + 0.004, sup), poli(retR(f, 0, 0, R * 0.095, R * 0.095), k % 4 ? '#dcb984' : '#7a4020', z + 0.005, sup)); }
+  ps.push(elipse(0, 0, R * 0.5, R * 0.5, '#f0dcb0', z + 0.006, sup), elipse(0, 0, R * 0.45, R * 0.45, '#a03a1c', z + 0.007, sup), elipse(-R * 0.02, -R * 0.02, R * 0.3, R * 0.3, '#b8502a', z + 0.008, { ...sup, alfa: 0.8 }), elipse(0, 0, R * 0.1, R * 0.1, '#5a1c0e', z + 0.009, sup));
+  for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * R * 0.85, s = R * (0.02 + r() * 0.07); ps.push(poli(bolha(Math.cos(a) * d, Math.sin(a) * d, s, s * 0.6, 10, 0.35, r), '#b8966a', z + 0.01, { ...sup, alfa: 0.4 })); }
+  return ps;
+}
+
+function sarcofagoVazio(seed: number, placa: boolean, entalhe: number[] | null): Parte[] {
   const r = mulberry32(seed), ps: Parte[] = [];
   sombraNoChao(ps, [-1.5, -2.4, 1.5, -2.4, 1.5, 2.4, -1.5, 2.4], 0.02, '#0d0a08', 0.6);
   bloco(ps, ID, 2.9, 4.6, ARENITO, 0.2, 0.16); desgaste(ps, r, ID, 2.9, 4.6, ARENITO, 0.2, 5);
   bloco(ps, ID, 2.4, 4.1, CALCARIO, 0.9, 0.12);
   ps.push(poli(retR(ID, 0, 0, 1.76, 3.42, 0.2), PRETO, 0.91, { contorno: 'leve', semSombra: true, detalhe: 1 }), poli(retR(ID, 0.08, 0.1, 1.6, 3.24, 0.16), '#2e261c', 0.912, { ...O, detalhe: 1 }), poli(retR(ID, 0.14, 0.16, 1.4, 3.0, 0.14), '#4a3e2e', 0.913, { ...S, detalhe: 1 }));
   for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, u = Math.abs(Math.cos(a)), x = Math.sign(Math.cos(a)) * Math.min(1.04, u * 2.6), y = Math.sin(a) * 1.86; sigilo(ps, quadro(x, y), k, 0.2, k % 2 ? AZUL : OCRE_ESCURO, 0.92); }
-  const cy = 0.35; ps.push(elipse(0.06, cy, 0.86, 0.86, PRETO, 0.93, { ...O, detalhe: 1 }), tira(anel(0.06, cy, 0.5), 0.05, '#8a7652', 0.935, { ...O, detalhe: 1 }));
+  const cy = 0.35;
+  if (entalhe) ps.push(poli(entalhe.map((v, k) => v * 0.74 + (k % 2 ? 0.34 : 0.06) + 0.02), PRETO, 0.93, { ...S, detalhe: 1 }), poli(entalhe.map((v, k) => v * 0.74 + (k % 2 ? 0.34 : 0.06)), '#c2a878', 0.932, { ...S, detalhe: 1 }));
+  else {
+  ps.push(elipse(0.06, cy, 0.86, 0.86, PRETO, 0.93, { ...O, detalhe: 1 }), tira(anel(0.06, cy, 0.5), 0.05, '#8a7652', 0.935, { ...O, detalhe: 1 }));
   for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7, d = k % 2 ? 0.64 : 0.74; ps.push(lente(0.06 + Math.cos(a) * 0.5, cy + Math.sin(a) * 0.5, a + 0.25, d - 0.46, 0.09, PRETO, 0.936, { ...O, detalhe: 2 })); }
-  if (placa) { const f = quadro(0.06, -0.95, 0.04); bloco(ps, f, 1.1, 0.8, OURO, 0.95, 0.06); sigilo(ps, (u, v) => f(u, v - 0.16), 7, 0.3, OURO.nanquim, 0.97); for (let k = 0; k < 3; k++) ps.push(tira(em(f, [-0.42, 0.04 + k * 0.1, 0.38, 0.04 + k * 0.1]), 0.02, OURO.sombra, 0.97, { ...O, detalhe: 2 })); }
+  }
+  if (placa) { const f = quadro(0.06, -1.02, 0.04); bloco(ps, f, 1.1, 0.8, OURO, 0.95, 0.06); sigilo(ps, (u, v) => f(u, v - 0.16), 7, 0.3, OURO.nanquim, 0.97); for (let k = 0; k < 3; k++) ps.push(tira(em(f, [-0.42, 0.04 + k * 0.1, 0.38, 0.04 + k * 0.1]), 0.02, OURO.sombra, 0.97, { ...O, detalhe: 2 })); }
   return ps;
 }
 
@@ -358,7 +390,7 @@ function bocaNoChao(seed: number, D: number, cavado: boolean): Parte[] {
 /** Areia que escorre de um duto do teto: o fio que cai (alongado para +y) e o cone que cresce no chão. */
 function areiaEscorrendo(seed: number): Parte[] {
   const r = mulberry32(seed), ps: Parte[] = areiaSoprada(seed, 2.8, 2.8, 1);
-  for (let k = 0; k < 6; k++) ps.push(poli(bolha(LUZ_X * k * 0.03, 0.25 + LUZ_Y * k * 0.03, 0.85 - k * 0.13, 0.7 - k * 0.11, 18, 0.07, r), tom(AREIA, -0.3 + k * 0.12), 0.05 + k * 0.06, { ...S, detalhe: 1 }));
+  for (let k = 0; k < 6; k++) ps.push(poli(bolha(LUZ_X * k * 0.03, 0.25 + LUZ_Y * k * 0.03, 0.85 - k * 0.13, 0.7 - k * 0.11, 18, 0.07, r), tom(AREIA, -0.3 + k * 0.12), 0.05 + k * 0.06, { ...S, desfoque: 0.06, detalhe: 1 }));
   ps.push(poli([-0.1, -1.25, 0.1, -1.25, 0.2, 0.15, 0, 0.28, -0.2, 0.15], tom(AREIA, 0.1), 0.9, { ...S, alfa: 0.75, detalhe: 1 }), poli([-0.05, -1.25, 0.03, -1.25, 0.06, 0.15, -0.1, 0.15], tom(AREIA, 0.4), 0.91, { ...S, alfa: 0.7, detalhe: 1 }));
   for (let k = 0; k < 40; k++) ps.push(elipse((r() - 0.5) * 0.9, -1.1 + r() * 1.7, 0.03, 0.05, tom(AREIA, r() * 0.5), 0.92, { ...O, alfa: 0.7, detalhe: 3 }));
   return ps;
@@ -483,7 +515,7 @@ export const RECEITAS_DA_TUMBA: Receita[] = [
   { id: 'areia-soprada', nome: 'Areia soprada', categoria: 'tapetes', tipo: 'piso', funcoes: [...FN, 'corredor'], ...T, tags: ['areia', 'duna', 'poeira', 'deserto', 'tumba', 'rasteira'], pegada: [4, 2.5], altura: 0.03,
     campos: [campo('comprimento', 'Comprimento (m)', 4, 1, 16, 0.5), campo('largura', 'Largura (m)', 2.5, 0.6, 16, 0.5), campo('forca', 'Espessura (0 a 1)', 0.8, 0.1, 1, 0.1)], gerar: p => { const C = num(p, 'comprimento', 4, 1, 16), L = num(p, 'largura', 2.5, 0.6, 16); return piso([C, L], areiaSoprada(p.seed, C, L, num(p, 'forca', 0.8, 0.1, 1))); } },
   { id: 'sarcofago-vazio', nome: 'Sarcófago real aberto', categoria: 'decoracao', tipo: 'piso', funcoes: FN, ...T, tags: ['sarcofago', 'aberto', 'vazio', 'rei', 'placa', 'ouro', 'tumba'], pegada: [3, 4.8], altura: 1.1,
-    campos: [campo('placa', 'Placa de ouro (0 ou 1)', 1, 0, 1, 1)], gerar: p => piso([3, 4.8], sarcofagoVazio(p.seed, i(p, 'placa', 1, 1) === 1)) },
+    campos: [campo('placa', 'Placa de ouro (0 ou 1)', 1, 0, 1, 1)], gerar: p => piso([3, 4.8], sarcofagoVazio(p.seed, i(p, 'placa', 1, 1) === 1, entalheDe(p.params))) },
   { id: 'tampa-de-sarcofago', nome: 'Tampa de sarcófago virada', categoria: 'decoracao', tipo: 'piso', funcoes: FN, ...T, tags: ['tampa', 'sarcofago', 'virada', 'inscricao', 'frase', 'tumba'], pegada: [1.8, 3.8], altura: 0.5, gerar: p => piso([1.8, 3.8], tampaVirada(p.seed, textoDe(p.params))) },
   { id: 'inscricao-no-chao', nome: 'Inscrições no chão', categoria: 'tapetes', tipo: 'piso', funcoes: [...FN, 'corredor'], ...T, tags: ['inscricao', 'frase', 'escrita', 'nomes', 'riscado', 'tumba', 'rasteira'], pegada: [4, 3], altura: 0.01,
     campos: [campo('comprimento', 'Comprimento (m)', 4, 1, 8, 0.5), campo('largura', 'Largura (m)', 3, 0.6, 6, 0.2)], gerar: p => { const C = num(p, 'comprimento', 4, 1, 8), L = num(p, 'largura', 3, 0.6, 6); return piso([C, L], inscricaoNoChao(p.seed, C, L, textoDe(p.params))); } },
@@ -497,6 +529,10 @@ export const RECEITAS_DA_TUMBA: Receita[] = [
   { id: 'velas-de-chao', nome: 'Velas em castiçais de chão', categoria: 'lareira-e-luz', tipo: 'piso', funcoes: FN, ...T, tags: ['velas', 'castical', 'chao', 'cera', 'luz', 'tumba'], pegada: [0.8, 0.8], altura: 0.5, campos: [campo('acesa', 'Acesas (0 ou 1)', 1, 0, 1, 1)],
     luz: (p): LuzDeReceita | null => (p.acesa === 0 ? null : { preset: 'vela', raio: 3.5, cor: '#ffcf8a', intensidade: 0.7, power: 'fire', flicker: 0.25 }), gerar: p => piso([0.8, 0.8], velasDeChao(p.seed, i(p, 'acesa', 1, 1) === 1)) },
   { id: 'pilar-de-tumba', nome: 'Pilar de tumba', categoria: 'decoracao', tipo: 'piso', funcoes: FN, ...T, tags: ['pilar', 'coluna', 'arenito', 'pintado', 'tumba', 'egito'], pegada: [1.5, 1.5], altura: 3, gerar: p => piso([1.5, 1.5], pilar(p.seed)) },
+  { id: 'entalhe-no-chao', nome: 'Entalhe no chão', categoria: 'tapetes', tipo: 'piso', funcoes: FN, ...T, tags: ['entalhe', 'simbolo', 'sulco', 'ritual', 'tumba', 'rasteira'], pegada: [4, 4], altura: 0.01,
+    campos: [campo('tamanho', 'Diâmetro (m)', 4, 0.5, 12, 0.5), campo('gasto', 'Desgaste (0 a 1)', 0.5, 0, 1, 0.1)], gerar: p => { const D = num(p, 'tamanho', 4, 0.5, 12); return piso([D, D], entalheNoChao(p.seed, D, entalheDe(p.params) ?? CRUZ, num(p, 'gasto', 0.5, 0, 1))); } },
+  { id: 'roda-solar', nome: 'Roda solar no piso', categoria: 'tapetes', tipo: 'piso', funcoes: FN, ...T, tags: ['sol', 'roda', 'horas', 'relogio', 'mosaico', 'piso', 'tumba', 'rasteira'], pegada: [6, 6], altura: 0.01,
+    campos: [campo('tamanho', 'Diâmetro (m)', 6, 2, 12, 0.5)], gerar: p => { const D = num(p, 'tamanho', 6, 2, 12); return piso([D, D], rodaSolar(p.seed, D)); } },
   { id: 'rachadura-no-chao', nome: 'Rachadura', categoria: 'tapetes', tipo: 'piso', funcoes: [...FN, 'corredor'], ...T, tags: ['rachadura', 'fenda', 'ruina', 'tumba', 'rasteira'], pegada: [3, 0.9], altura: 0.01, campos: [campo('comprimento', 'Comprimento (m)', 3, 1, 8, 0.5)], gerar: p => { const C = num(p, 'comprimento', 3, 1, 8); return piso([C, 0.9], rachadura(p.seed, C)); } },
   { id: 'painel-pintado', nome: 'Painel pintado em ocre e azul', categoria: 'parede', tipo: 'parede', funcoes: [...FN, 'corredor'], ...T, tags: ['painel', 'pintura', 'mural', 'ocre', 'azul', 'tumba', 'cena'], pegada: [3, 0.06],
     campos: [campo('largura', 'Largura', 3, 2, 4, 0.2), campo('tema', 'Cena (0 nascer, 1 cortejo, 2 barca, 3 colheita, 4 pesagem, 5 eclipse)', 0, 0, 5, 1)], gerar: p => { const l = num(p, 'largura', 3, 2, 4), d = painelPintado(p.seed, l, i(p, 'tema', 0, 5)); return parede(l, d.face, d.topo); } },
