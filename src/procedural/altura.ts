@@ -1,3 +1,4 @@
+import { desfocarAlfa } from './desfocar.ts';
 import { contextoDe, criarTela, type Contexto } from './canvas.ts';
 import type { Parte } from './descricao.ts';
 import { ALTURAS_DE_PADRAO, materialDe, pintarAlturaComTextura, pintarMaterial, pxDe, texturaDisponivel, type Area, type Material, type Padrao } from './materiais.ts';
@@ -186,6 +187,7 @@ export function desenharAlturaDasPartes(ctx: Contexto, partes: readonly Parte[],
           tc.fill();
           const dst = ctx.getImageData(0, 0, w, h);
           const masc = tc.getImageData(0, 0, w, h);
+          if (!('filter' in tc)) desfocarAlfa(masc.data, w, h, Math.max(0.5, p.desfoque * op.res));
           comporEmissaoNoMapa(dst.data, masc.data, alfa);
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);

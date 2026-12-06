@@ -71,14 +71,24 @@ export async function executarBake(p: PedidoDeBake): Promise<ResultadoDeBake> {
   return paraBitmap(a);
 }
 
+let transferirEntregaCerto: boolean | null = null;
+/**
+ * O bitmap de uma tela pronta. `transferToImageBitmap` é de graça, mas no WebKitGTK (o app de desktop) o que ele devolve sobe à GPU sem o alfa
+ * pré-multiplicado, e todo translúcido (areia, sombra, feixe) estoura e ganha borda dura. Lá, reconhecido por não ter `ctx.filter`, copia.
+ */
+async function bitmapDaTela(tela: Assado['tela']): Promise<ImageBitmap> {
+  transferirEntregaCerto ??= 'filter' in contextoDe(criarTela(1, 1));
+  return transferirEntregaCerto && 'transferToImageBitmap' in tela ? tela.transferToImageBitmap() : createImageBitmap(tela);
+}
+
 async function paraBitmap(a: Assado): Promise<ResultadoDeBake> {
-  const bitmap = 'transferToImageBitmap' in a.tela ? a.tela.transferToImageBitmap() : await createImageBitmap(a.tela);
-  const altura = a.altura ? ('transferToImageBitmap' in a.altura ? a.altura.transferToImageBitmap() : await createImageBitmap(a.altura)) : null;
-  const normal = a.normal ? ('transferToImageBitmap' in a.normal ? a.normal.transferToImageBitmap() : await createImageBitmap(a.normal)) : undefined;
-  const fachada = a.fachada ? ('transferToImageBitmap' in a.fachada ? a.fachada.transferToImageBitmap() : await createImageBitmap(a.fachada)) : undefined;
+  const bitmap = await bitmapDaTela(a.tela);
+  const altura = a.altura ? (await bitmapDaTela(a.altura)) : null;
+  const normal = a.normal ? (await bitmapDaTela(a.normal)) : undefined;
+  const fachada = a.fachada ? (await bitmapDaTela(a.fachada)) : undefined;
   const agua = a.agua
     ? {
-        bitmap: 'transferToImageBitmap' in a.agua.tela ? a.agua.tela.transferToImageBitmap() : await createImageBitmap(a.agua.tela),
+        bitmap: await bitmapDaTela(a.agua.tela),
         res: a.agua.res,
         ...(a.agua.origem ? { origem: a.agua.origem } : {}),
       }
@@ -124,7 +134,7 @@ async function assarImagem(p: Extract<PedidoDeBake, { tipo: 'imagem' }>): Promis
     const d = derivarPixel(bruta, alvo, paletaDe(p.pixel!.paleta).cores, { dither: p.pixel!.dither === 'bayer4', contorno: p.pixel!.contorno, sombra: true });
     tela = criarTela(d.width, d.height); ctx = contextoDe(tela); ctx.putImageData(new ImageData(d.data as unknown as Uint8ClampedArray<ArrayBuffer>, d.width, d.height), 0, 0);
   }
-  const bitmap = 'transferToImageBitmap' in tela ? tela.transferToImageBitmap() : await createImageBitmap(tela);
+  const bitmap = await bitmapDaTela(tela);
   return { bitmap, altura: null, origem: [-tela.width / p.res / 2, -tela.height / p.res / 2], res: p.res };
 }
 
@@ -132,7 +142,7 @@ async function assarImagem(p: Extract<PedidoDeBake, { tipo: 'imagem' }>): Promis
 async function assarImagemManual(p: Extract<PedidoDeBake, { tipo: 'imagem' }>, imagem: ImageBitmap): Promise<ResultadoDeBake> {
   const e = p.pixelManual!.escala, tela = criarTela(imagem.width * e, imagem.height * e), ctx = contextoDe(tela);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(imagem, 0, 0, imagem.width * e, imagem.height * e); imagem.close();
-  const bitmap = 'transferToImageBitmap' in tela ? tela.transferToImageBitmap() : await createImageBitmap(tela);
+  const bitmap = await bitmapDaTela(tela);
   return { bitmap, altura: null, origem: [-tela.width / p.res / 2, -tela.height / p.res / 2], res: p.res };
 }
 

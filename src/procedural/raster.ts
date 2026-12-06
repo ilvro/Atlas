@@ -1,4 +1,5 @@
-import type { Contexto } from './canvas.ts';
+import { contextoDe, criarTela, type Contexto } from './canvas.ts';
+import { desfocarAlfa } from './desfocar.ts';
 import { caixaDasPartes, type Parte } from './descricao.ts';
 import { pintarMaterial, tom, materialDe } from './materiais.ts';
 
@@ -20,6 +21,32 @@ export function ordenarPartes(partes: readonly Parte[]): Parte[] {
 }
 
 /**
+ * Preenche uma parte desfocada sem `ctx.filter` (o WebKitGTK, do app de desktop, não tem): pinta numa tela à parte, do tamanho da parte,
+ * desfoca o alfa e cola. Devolve `false` se o contexto não tem como (testes), e quem chama preenche com a borda dura.
+ */
+function preencherDesfocado(ctx: Contexto, p: Parte, cor: string, sigma: number): boolean {
+  if (!('canvas' in ctx) || !ctx.canvas || typeof ctx.getTransform !== 'function' || typeof ctx.drawImage !== 'function') return false;
+  const m = ctx.getTransform(), b = caixaDe(p), m3 = Math.ceil(sigma * 3) + 1;
+  const cantos = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(([x, y]) => [m.a * x! + m.c * y! + m.e, m.b * x! + m.d * y! + m.f] as const);
+  const x0 = Math.max(Math.floor(Math.min(...cantos.map(c => c[0]))) - m3, -m3), y0 = Math.max(Math.floor(Math.min(...cantos.map(c => c[1]))) - m3, -m3);
+  const x1 = Math.min(Math.ceil(Math.max(...cantos.map(c => c[0]))) + m3, ctx.canvas.width + m3), y1 = Math.min(Math.ceil(Math.max(...cantos.map(c => c[1]))) + m3, ctx.canvas.height + m3);
+  const w = x1 - x0, h = y1 - y0;
+  if (w < 1 || h < 1) return true;
+  const tela = criarTela(w, h), tc = contextoDe(tela, { willReadFrequently: true });
+  // A cor enche a tela toda (o desfoque só mexe no alfa; fora da forma o RGB tem de ser o mesmo) e a forma vai para o alfa.
+  tc.fillStyle = cor; tc.fillRect(0, 0, w, h);
+  const img = tc.getImageData(0, 0, w, h), [r, g, bl] = [img.data[0]!, img.data[1]!, img.data[2]!];
+  tc.clearRect(0, 0, w, h);
+  tc.setTransform(m.a, m.b, m.c, m.d, m.e - x0, m.f - y0); tc.fillStyle = cor; caminho(tc, p); tc.fill();
+  const alvo = tc.getImageData(0, 0, w, h), d = alvo.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] = r; d[i + 1] = g; d[i + 2] = bl; }
+  desfocarAlfa(d, w, h, sigma);
+  tc.setTransform(1, 0, 0, 1, 0, 0); tc.putImageData(alvo, 0, 0);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tela as CanvasImageSource, x0, y0); ctx.restore();
+  return true;
+}
+
+/**
  * Renderizador Ilustrado: cada parte com sombra suave pela altura, material pintado, sombreado e traço de nanquim.
  * O contexto já está em metros; `res` (px por metro) só serve às sombras, que o canvas mede em pixels.
  */
@@ -32,7 +59,9 @@ export function desenharPartes(ctx: Contexto, partes: readonly Parte[], { res, s
       ctx.save(); ctx.globalAlpha = alfa;
       if (p.desfoque && 'filter' in ctx) ctx.filter = `blur(${Math.max(0.5, p.desfoque * res).toFixed(2)}px)`;
       if (p.brilho) ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = materialDe(p.mat).base; caminho(ctx, p); ctx.fill(); ctx.restore();
+      const cor = materialDe(p.mat).base;
+      if (!(p.desfoque && !('filter' in ctx) && preencherDesfocado(ctx, p, cor, Math.max(0.5, p.desfoque * res)))) { ctx.fillStyle = cor; caminho(ctx, p); ctx.fill(); }
+      ctx.restore();
       return;
     }
     if (sombras && !p.semSombra && p.z > 0.03) {
