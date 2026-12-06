@@ -8,6 +8,14 @@ O texto abaixo saiu das descrições do catálogo para o catálogo ficar enxuto.
 
 Abre outros aplicativos da plataforma em abas novas (pelo manifesto de cada um, ao lado da Mesa). O navegador pode bloquear a aba quando o mestre não clicou; nesse caso a Mesa mostra um aviso com o botão "Abrir" e a resposta diz que ficou pendente do clique do mestre.
 
+## mesa_campanha_ativar
+
+Troca a campanha ativa do hub pelo mesmo caminho de escolher a campanha na Mesa. A troca vale para todos: a Mesa e os outros apps abertos acompanham, e as ferramentas que dependem da campanha ativa (quadros_listar e as demais de quadros, mesa_entidade_criar, mesa_cena_montar, mesa_sessao_criar etc.) passam a valer nela. Use para consultar o quadro ou o conteúdo de outra campanha; para só ler entidades e sessões de outra campanha, campanha_ler com o id basta, sem trocar a tela do mestre. Como muda o que o mestre vê, avise e, ao terminar, volte para a anterior se ele não pediu a troca. Aceita id ou nome (sem diferenciar maiúsculas e acentos; um trecho do nome serve se for único). Se a campanha já for a ativa, nada muda. Devolve { id, nome, sistema, anterior } (anterior: { id, nome } ou null), para poder voltar.
+
+Parâmetros:
+
+- `campanha`: Id ou nome da campanha (veja mesa_campanhas_listar).
+
 ## mesa_campanha_criar
 
 Cria uma campanha pelo mesmo caminho do botão "Criar campanha" do hub e, por padrão, a torna a campanha ativa: as outras ferramentas (mesa_entidade_criar, mesa_cena_montar etc.) passam a valer nela. Recusa nome vazio, com mais de 80 caracteres ou igual (sem diferenciar maiúsculas e acentos) ao de uma campanha existente. A campanha ainda não tem campo de descrição, então não há "descricao". Desfazer pela atividade do assistente remove a campanha só se estiver vazia. Devolve { id, nome, sistema, selecionada }.

@@ -5552,6 +5552,7 @@
             "ambientacao": {},
             "cards": {},
             "adicionarCard": {},
+            "editarCard": {},
             "pd": {},
             "pdMax": {},
             "jogador": {},
@@ -6043,6 +6044,28 @@
               "jukebox"
             ]
           }
+        }
+      }
+    },
+    "app": "mesa",
+    "anotacoes": {
+      "destrutiva": false,
+      "idempotente": true
+    }
+  },
+  {
+    "nome": "mesa_campanha_ativar",
+    "descricao": "Troca a campanha ativa do hub (a Mesa e os outros apps acompanham; as ferramentas de quadros, entidades e cenas passam a valer nela). Aceita id ou nome. Detalhes: plataforma_guia ferramentas-mesa.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "campanha"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "campanha": {
+          "type": "string",
+          "description": "Id ou nome da campanha (veja mesa_campanhas_listar)."
         }
       }
     },
