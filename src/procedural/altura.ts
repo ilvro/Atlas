@@ -176,22 +176,26 @@ export function desenharAlturaDasPartes(ctx: Contexto, partes: readonly Parte[],
       const alfa = p.alfa ?? 1;
       if (alfa <= 0) continue;
       if (p.desfoque && 'canvas' in ctx && typeof ctx.getImageData === 'function' && typeof ctx.putImageData === 'function' && typeof ctx.getTransform === 'function') {
-        const w = ctx.canvas.width, h = ctx.canvas.height;
-        if (w > 0 && h > 0) {
+        // Só a janela da parte (com a sobra do desfoque): ler e desfocar a tela inteira a cada grão de poeira custava segundos por objeto.
+        const sigma = Math.max(0.5, p.desfoque * op.res), m = ctx.getTransform(), b = caixaDe(p), sobra = Math.ceil(sigma * 3) + 1;
+        const xs = [b.x, b.x + b.w].flatMap(x => [b.y, b.y + b.h].map(y => m.a * x + m.c * y + m.e)), ys = [b.x, b.x + b.w].flatMap(x => [b.y, b.y + b.h].map(y => m.b * x + m.d * y + m.f));
+        const jx = Math.max(0, Math.floor(Math.min(...xs)) - sobra), jy = Math.max(0, Math.floor(Math.min(...ys)) - sobra);
+        const w = Math.min(ctx.canvas.width, Math.ceil(Math.max(...xs)) + sobra) - jx, h = Math.min(ctx.canvas.height, Math.ceil(Math.max(...ys)) + sobra) - jy;
+        if (w <= 0 || h <= 0) continue;
+        {
           const tmp = criarTela(w, h), tc = contextoDe(tmp, { willReadFrequently: true });
-          const m = ctx.getTransform();
-          tc.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-          if ('filter' in tc) tc.filter = `blur(${Math.max(0.5, p.desfoque * op.res).toFixed(2)}px)`;
+          tc.setTransform(m.a, m.b, m.c, m.d, m.e - jx, m.f - jy);
+          if ('filter' in tc) tc.filter = `blur(${sigma.toFixed(2)}px)`;
           tc.fillStyle = '#ffffff';
           caminho(tc, p);
           tc.fill();
-          const dst = ctx.getImageData(0, 0, w, h);
+          const dst = ctx.getImageData(jx, jy, w, h);
           const masc = tc.getImageData(0, 0, w, h);
-          if (!('filter' in tc)) desfocarAlfa(masc.data, w, h, Math.max(0.5, p.desfoque * op.res));
+          if (!('filter' in tc)) desfocarAlfa(masc.data, w, h, sigma);
           comporEmissaoNoMapa(dst.data, masc.data, alfa);
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.putImageData(dst, 0, 0);
+          ctx.putImageData(dst, jx, jy);
           ctx.restore();
           continue;
         }
