@@ -201,7 +201,7 @@ Parâmetros:
 - `anotacoes`: lista de até 20 anotações à mão:
   - `texto` (obrigatório): o que a pessoa escreveu.
   - `onde`: `margem-dir`, `margem-esq`, `topo`, `rodape`, `canto-sup-esq`, `canto-sup-dir`, `canto-inf-esq`, `canto-inf-dir`, `centro`, `livre`, `perto:<trecho>` ou `sobre:<campo>`.
-  - `mao`: `caneta-azul` (padrão), `caneta-vermelha`, `caneta-preta`, `lapis`, `marcador`, `giz-de-cera`, `sangue`.
+  - `mao`: `caneta-azul` (padrão), `caneta-vermelha`, `caneta-preta`, `lapis`, `marcador`, `giz-de-cera`, `sangue`. Não há pena nem tinteiro: para letra de pena e nanquim use `caneta-preta` ("pena", "nanquim" e outros apelidos comuns são aceitos e viram a mão mais próxima).
   - `pessoa`: nome de quem escreve (a mesma pessoa mantém a mesma caligrafia no documento; pessoas diferentes ganham letras diferentes).
   - `seta`: trecho literal do texto até onde desenhar uma seta à mão (ou `true` para apontar ao trecho de `perto:`).
   - `inclinacao`: graus (`-45` a `45`).
@@ -458,6 +458,8 @@ Parâmetros:
 Remove um documento arquivado do Ateliê (move para a lixeira), fecha a aba se estiver aberta, desvincula o verso se houver e sincroniza com a campanha ativa da Mesa (remove a entidade `pista` se foi criada pelo Ateliê, ou desvincula apenas a referência do Ateliê se a entidade pertence a outro app).
 
 Use sempre para apagar rascunhos falhos, testes ou documentos descartados — nunca deixe rascunho renomeado como "APAGAR" poluindo o acervo do mestre.
+
+Remova cada documento uma vez só: se a resposta já disse `removido: true`, ele está na lixeira. Repetir a remoção de um documento que está na lixeira devolve `jaEstavaNaLixeira: true` (não é erro); as outras ferramentas avisam que o id está na lixeira.
 
 Parâmetros:
 

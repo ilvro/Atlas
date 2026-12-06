@@ -950,7 +950,21 @@
           "type": "array",
           "maxItems": 20,
           "items": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "mao": {
+                "type": "string",
+                "enum": [
+                  "caneta-azul",
+                  "caneta-vermelha",
+                  "caneta-preta",
+                  "lapis",
+                  "marcador",
+                  "giz-de-cera",
+                  "sangue"
+                ]
+              }
+            }
           },
           "description": "Anotações à mão [{ texto, onde?, mao?, pessoa?, seta? }] (guia)."
         },
@@ -1568,7 +1582,21 @@
           "type": "array",
           "maxItems": 20,
           "items": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "mao": {
+                "type": "string",
+                "enum": [
+                  "caneta-azul",
+                  "caneta-vermelha",
+                  "caneta-preta",
+                  "lapis",
+                  "marcador",
+                  "giz-de-cera",
+                  "sangue"
+                ]
+              }
+            }
           },
           "description": "Anotações à mão [{ texto, onde?, mao?, pessoa?, seta? }] (guia)."
         },
