@@ -34,12 +34,28 @@ export function luzDoObjeto(o: Objeto): Luz | null {
 }
 
 /**
+ * A chama desenhada segue a luz: num interruptor com luzes escolhidas e cuja receita tem o campo `chama` (archote, velas), a chama e o
+ * interruptor ficam acesos quando alguma das luzes está acesa, quem quer que a tenha acendido (jogador, mestre ou momento).
+ */
+function sincronizarChamas(m: MapaAtlas): boolean {
+  let mudou = false;
+  for (const o of Object.values(m.props)) {
+    if (o.source.kind !== 'recipe' || o.interaction?.kind !== 'switch' || !o.interaction.targets.length) continue;
+    if (!receitaDe(o.source.recipe)?.campos?.some(c => c.id === 'chama')) continue;
+    const on = o.interaction.targets.some(id => m.lights[id]?.on), chama = on ? 1 : 0;
+    if (o.source.params.chama !== chama) { o.source.params.chama = chama; mudou = true; }
+    if (o.interaction.on !== on) { o.interaction.on = on; mudou = true; }
+  }
+  return mudou;
+}
+
+/**
  * Faz as luzes próprias do mapa baterem com os objetos: cria a de quem passou a brilhar, atualiza posição, andar, raio e cor da de quem
  * mudou, e tira a de quem parou de brilhar. Só mexe nas luzes de id `lp-…`; o interruptor (`on`) que o mestre mexeu fica como está.
  * Chamada depois de cada comando e pelos scripts que montam mapas direto. Devolve se algo mudou.
  */
 export function sincronizarLuzesProprias(m: MapaAtlas): boolean {
-  let mudou = false;
+  let mudou = sincronizarChamas(m);
   const querida = new Set<string>();
   for (const o of Object.values(m.props)) {
     const alvo = luzDoObjeto(o); if (!alvo) continue;

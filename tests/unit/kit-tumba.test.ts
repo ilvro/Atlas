@@ -5,6 +5,7 @@ import { ACERVO } from '../../src/procedural/acervo.ts';
 import { descreverReceita, receitaDe } from '../../src/procedural/receitas/index.ts';
 import { RECEITAS_DA_TUMBA } from '../../src/procedural/receitas/tumba.ts';
 import { RECEITAS_DOS_RASTROS } from '../../src/procedural/receitas/tumba-rastros.ts';
+import { aplicarComando } from '../../src/state/comandos.ts';
 import { Kit } from '../../scripts/exemplos/kit.ts';
 
 test('tumba: toda receita está no acervo, tem família e é determinística', () => {
@@ -44,4 +45,13 @@ test('tumba: o entalhe usa o polígono pedido (milésimos) e o inválido cai no 
   const d = (entalhe: unknown) => descreverReceita('entalhe-no-chao', { seed: 3, params: { entalhe } });
   assert.notDeepEqual(d([-900, -900, 900, -900, 0, 900]), d(undefined));
   for (const ruim of ['x', [1, 2], [0, 0, NaN, 1, 2, 2], [0, 0, 5000, 1, 2, 2]]) assert.deepEqual(d(ruim), d(undefined));
+});
+test('tumba: a chama do archote segue a luz, acesa por jogador ou por momento', () => {
+  const k = new Kit({ id: 'chamas', nome: 'Chamas', largura: 20, altura: 20 });
+  const l = k.luz('tocha', [5, 5], { on: false });
+  const o = k.objeto('archote', [5, 5], { interaction: { kind: 'switch', on: true, targets: [l], sound: null, clue: null } });
+  const ver = (m: ReturnType<Kit['construir']>) => { const p = m.props[o]!; return [p.source.kind === 'recipe' ? p.source.params.chama : null, p.interaction!.on, m.lights[l]!.on]; };
+  let m = k.construir(); assert.deepEqual(ver(m), [0, false, false]);
+  m = aplicarComando(m, { tipo: 'interagir', id: o }); assert.deepEqual(ver(m), [1, true, true]);
+  m = aplicarComando(m, { tipo: 'luz.estado', ids: [l], acao: 'desligar' }); assert.deepEqual(ver(m), [0, false, false]);
 });
