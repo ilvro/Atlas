@@ -769,10 +769,10 @@ export function amostrarTelhado(
       }
 
       if (!pixel) {
-        ct.amostrador(uCov + eps, vCov, amU1);
-        ct.amostrador(uCov - eps, vCov, amU2);
-        ct.amostrador(uCov, vCov + eps, amV1);
-        ct.amostrador(uCov, vCov - eps, amV2);
+        ct.amostrador(uCov + eps, vCov, amU1, true);
+        ct.amostrador(uCov - eps, vCov, amU2, true);
+        ct.amostrador(uCov, vCov + eps, amV1, true);
+        ct.amostrador(uCov, vCov - eps, amV2, true);
         const dhDu = (amU1.h - amU2.h) * inv2Eps;
         const dhDv = (amV1.h - amV2.h) * inv2Eps;
         const mgx = clamp(ct.ampRelevo * (dhDu * dux + dhDv * dvx), -1.6, 1.6);

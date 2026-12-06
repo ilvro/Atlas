@@ -1226,13 +1226,15 @@ function pintarMarchetaria(ctx: Contexto, mat: Material, A: Area, seed: number, 
 function pintarLajesGrandes(ctx: Contexto, mat: Material, A: Area, seed: number, px: number): void {
   const rn = valueNoise2D(seed * 41 + 3), E = rgbHex(mat.escuro), B = rgbHex(mat.base), C = rgbHex(mat.claro), RH = mat.lado ?? 0.9, gw = 0.028;
   const largura = (i: number, j: number) => 0.9 * RH / 0.9 + hash2D(i, j, seed + 2) * 0.9 * RH / 0.9;
+  let fileira = NaN, ciclo = 0; const larguras = new Array<number>(8).fill(0);
   porPixel(ctx, A, (x, y, o) => {
     const j = Math.floor(y / RH), off = hash2D(j, 1, seed + 5) * 1.3;
     // Bordas da laje na fileira j: soma de larguras a partir de uma origem que se repete a cada 8 lajes.
-    const bloco = 8, ciclo = (() => { let t = 0; for (let k = 0; k < bloco; k++) t += largura(k, j); return t; })();
+    const bloco = 8;
+    if (j !== fileira) { fileira = j; ciclo = 0; for (let k = 0; k < bloco; k++) { larguras[k] = largura(k, j); ciclo += larguras[k]!; } }
     const xl = x - off - Math.floor((x - off) / ciclo) * ciclo, base = Math.floor((x - off) / ciclo);
-    let e0 = 0, i = 0; while (i < bloco - 1 && e0 + largura(i, j) <= xl) { e0 += largura(i, j); i++; }
-    const e1 = e0 + largura(i, j), id = base * bloco + i, yt = j * RH, yb = yt + RH;
+    let e0 = 0, i = 0; while (i < bloco - 1 && e0 + larguras[i]! <= xl) { e0 += larguras[i]!; i++; }
+    const e1 = e0 + larguras[i]!, id = base * bloco + i, yt = j * RH, yb = yt + RH;
     const dx0 = xl - e0, dx1 = e1 - xl, dy0 = y - yt, dy1 = yb - y, d = Math.min(dx0, dx1, dy0, dy1), sobre = d - gw;
     if (sobre < 0) { mez(o, E, B, 0.12 + 0.15 * fbm(rn, x * 9, y * 9, 2)); return; }
     let t = 0.28 + 0.4 * hash2D(id, j, seed + 3) + (fbm(rn, x * 1.8 + id, y * 1.8, 4) - 0.5) * 0.32 + (hash2D(Math.floor(x / px), Math.floor(y / px), 6) - 0.5) * 0.05;
@@ -1915,12 +1917,13 @@ export const ALTURAS_DE_PADRAO: Partial<Record<Padrao, (ctx: Contexto, mat: Mate
   'lajes-grandes'(ctx, mat, area, seed, px, dir) {
     const A = areaDaAltura(area, dir), rn = valueNoise2D(seed * 41 + 3), RH = mat.lado ?? 0.9, gw = 0.028;
     const largura = (i: number, j: number) => 0.9 * RH / 0.9 + hash2D(i, j, seed + 2) * 0.9 * RH / 0.9;
+    let fileira = NaN, ciclo = 0; const larguras = new Array<number>(8).fill(0);
     alturaPorPixel(ctx, A, (x, y) => {
       const j = Math.floor(y / RH), off = hash2D(j, 1, seed + 5) * 1.3, bloco = 8;
-      let ciclo = 0; for (let k = 0; k < bloco; k++) ciclo += largura(k, j);
+      if (j !== fileira) { fileira = j; ciclo = 0; for (let k = 0; k < bloco; k++) { larguras[k] = largura(k, j); ciclo += larguras[k]!; } }
       const xl = x - off - Math.floor((x - off) / ciclo) * ciclo, base = Math.floor((x - off) / ciclo);
-      let e0 = 0, i = 0; while (i < bloco - 1 && e0 + largura(i, j) <= xl) { e0 += largura(i, j); i++; }
-      const e1 = e0 + largura(i, j), id = base * bloco + i, yt = j * RH, dx0 = xl - e0, dx1 = e1 - xl, dy0 = y - yt, dy1 = yt + RH - y, d = Math.min(dx0, dx1, dy0, dy1);
+      let e0 = 0, i = 0; while (i < bloco - 1 && e0 + larguras[i]! <= xl) { e0 += larguras[i]!; i++; }
+      const e1 = e0 + larguras[i]!, id = base * bloco + i, yt = j * RH, dx0 = xl - e0, dx1 = e1 - xl, dy0 = y - yt, dy1 = yt + RH - y, d = Math.min(dx0, dx1, dy0, dy1);
       const quina = Math.min(Math.hypot(dx0, dy0), Math.hypot(dx1, dy0), Math.hypot(dx0, dy1), Math.hypot(dx1, dy1));
       const lasca = quina < 0.12 && hash2D(id, j, seed + 17) < 0.45 ? 0.05 * (1 - quina / 0.12) : 0;
       const rach = hash2D(id, j, seed + 40) < 0.22 && Math.abs(fbm(rn, x * 1.3 + id * 7.3, y * 1.3 + j * 3.1, 2) - 0.5) < 0.008 ? 0.03 : 0;

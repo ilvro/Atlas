@@ -113,7 +113,7 @@ export interface AmostraDeCobertura {
 }
 
 type AmostradorInterno = (x: number, y: number, s: number, o: AmostraDeCobertura, periodico: boolean) => void;
-export type AmostradorDeCobertura = (u: number, v: number, saida: AmostraDeCobertura) => void;
+export type AmostradorDeCobertura = (u: number, v: number, saida: AmostraDeCobertura, /** Só `h` interessa. */ soRelevo?: boolean) => void;
 
 const P = PERIODO_DA_COBERTURA;
 const md = (i: number, n: number) => ((i % n) + n) % n;
@@ -134,6 +134,9 @@ function idPeca(i: number, j: number, sub = 0): number {
 export function hashDaPeca(id: number, semente = 0): number {
   return hash2D(id | 0, semente | 0, 9187);
 }
+
+/** Amostra só para o relevo (as quatro vizinhas da normal): a mancha `m`, que é o mais caro da amostra, não é calculada. */
+let soRelevo = false;
 
 /** Ruído de valor: `nx` células a cada `P` m em x e `ny` em y; fecha no período só quando `periodico` é verdadeiro. */
 function vr(x: number, y: number, nx: number, ny: number, s: number, periodico: boolean): number {
@@ -257,7 +260,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
 
     const grao = fb(x, y, 16, 16, s + 3, per);
     o.t = t + (grao - 0.5) * 0.12;
-    o.m = fb(x, y, 4, 4, s + 7, per) * 0.68 + fb(x, y, 40, 40, s + 8, per) * 0.24 + (capa ? -0.05 : 0.12) + 0.12 * v + manchaPeca - (troca > 0 ? 0.24 : 0);
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) * 0.68 + fb(x, y, 40, 40, s + 8, per) * 0.24 + (capa ? -0.05 : 0.12) + 0.12 * v + manchaPeca - (troca > 0 ? 0.24 : 0);
     o.h = lim(h + (grao - 0.5) * 0.025);
     o.id = id;
   },
@@ -294,7 +297,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
     const grao = fb(x, y, 16, 16, s + 3, per);
     o.t = t + (grao - 0.5) * 0.12;
-    o.m = fb(x, y, 4, 4, s + 7, per) * 0.68 + fb(x, y, 40, 40, s + 8, per) * 0.24 + (capa ? -0.05 : 0.1) + 0.1 * v + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) * 0.68 + fb(x, y, 40, 40, s + 8, per) * 0.24 + (capa ? -0.05 : 0.1) + 0.1 * v + manchaPeca;
     o.h = lim(h + (grao - 0.5) * 0.025);
     o.id = id;
   },
@@ -343,7 +346,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     if (!dentroDeCima && sobCima < 0.036) t -= 0.28 * (1 - sobCima / 0.036);
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) + manchaPeca + (vb < 0.03 ? 0.1 : 0);
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) + manchaPeca + (vb < 0.03 ? 0.1 : 0);
     o.h = lim(h);
     o.id = id;
   },
@@ -383,7 +386,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     if (dt < 0.032) t -= 0.24 * (1 - dt / 0.032);
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) + manchaPeca + (du < 0.02 || db < 0.025 ? 0.12 : 0);
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) + manchaPeca + (du < 0.02 || db < 0.025 ? 0.12 : 0);
     o.h = lim(h);
     o.id = id;
   },
@@ -434,7 +437,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 4, 4, s + 7, per) + 0.14 * v + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) + 0.14 * v + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -477,7 +480,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) + 0.12 * v + manchaPeca + (lado < 0.018 ? 0.1 : 0);
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) + 0.12 * v + manchaPeca + (lado < 0.018 ? 0.1 : 0);
     o.h = lim(h);
     o.id = id;
   },
@@ -517,7 +520,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 6, 6, s + 7, per) * 0.7 + fb(x, y, 40, 40, s + 8, per) * 0.22 + 0.24 * (1 - lim(lado / 0.06)) + 0.15 * entre(pe - 0.15, pe, v) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 6, 6, s + 7, per) * 0.7 + fb(x, y, 40, 40, s + 8, per) * 0.22 + 0.24 * (1 - lim(lado / 0.06)) + 0.15 * entre(pe - 0.15, pe, v) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -569,7 +572,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 6, 6, s + 7, per) * 0.74 + 0.2 * entre(0.6, 1, v) + 0.16 * vr(x, y, 48, 2, s + 9, per) + 0.08 * (1 - sen) * 0.5 + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 6, 6, s + 7, per) * 0.74 + 0.2 * entre(0.6, 1, v) + 0.16 * vr(x, y, 48, 2, s + 9, per) + 0.08 * (1 - sen) * 0.5 + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -614,7 +617,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 4, 4, s + 7, per) * 0.44 + fb(x, y, 48, 3, s + 9, per) * 0.38 + fb(x, y, 32, 32, s + 8, per) * 0.14 + 0.24 * (1 - entre(0.04, 0.28, duJunta)) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) * 0.44 + fb(x, y, 48, 3, s + 9, per) * 0.38 + fb(x, y, 32, 32, s + 8, per) * 0.14 + 0.24 * (1 - entre(0.04, 0.28, duJunta)) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -651,7 +654,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     else if (d < 0.025) t -= 0.06;
 
     o.t = t;
-    o.m = fb(x, y, 4, 4, s + 7, per) + manchaPeca + (d < 0.04 ? 0.1 : 0);
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) + manchaPeca + (d < 0.04 ? 0.1 : 0);
     o.h = lim(h);
     o.id = id;
   },
@@ -689,7 +692,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     if (v > 0.94) t -= 0.12;
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) + manchaPeca + (1 - leiva) * 0.35;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) + manchaPeca + (1 - leiva) * 0.35;
     o.h = lim(h);
     o.id = id;
   },
@@ -739,7 +742,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 4, 4, s + 7, per) + 0.12 * vr(x, y, 2, 8, s + 9, per) + 0.1 * Math.sin(Math.PI * u) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) + 0.12 * vr(x, y, 2, 8, s + 9, per) + 0.1 * Math.sin(Math.PI * u) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -825,7 +828,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = manchaMad * 0.68 + fb(x, y, 32, 6, s + 23, per) * 0.22 + (naRipa ? -0.06 : 0.18 * (1 - entre(0, 0.032, du - meiaRipa))) + manchaPeca;
+    if (!soRelevo) o.m = manchaMad * 0.68 + fb(x, y, 32, 6, s + 23, per) * 0.22 + (naRipa ? -0.06 : 0.18 * (1 - entre(0, 0.032, du - meiaRipa))) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -906,7 +909,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.7 + (u < 0.15 ? 0.16 : 0) + 0.12 * v + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.7 + (u < 0.15 ? 0.16 : 0) + 0.12 * v + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -970,7 +973,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.6 + (capa ? -0.1 : 0.12) + 0.1 * v + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.6 + (capa ? -0.1 : 0.12) + 0.1 * v + manchaPeca;
     o.h = lim(h + (esmalte - 0.5) * 0.012);
     o.id = id;
   },
@@ -995,7 +998,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     if (rebite) { h += 0.12; t += 0.18; }
     const grao = fb(x, y, 20, 20, s + 3, per);
     o.t = t + (grao - 0.5) * 0.1;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.7 + 0.15 * v + (rebite ? 0.15 : 0);
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.7 + 0.15 * v + (rebite ? 0.15 : 0);
     o.h = lim(h + (grao - 0.5) * 0.02);
     o.id = id;
   },
@@ -1012,7 +1015,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     const tomPeca = (hashDaPeca(id, s + 17) - 0.5) * 0.4, borda = Math.min(u, 1 - u, v, 1 - v);
     o.t = 0.45 + onda * 0.12 + tomPeca - (borda < 0.03 ? 0.25 : 0);
     o.h = lim(0.3 + onda * 0.08 + (borda < 0.03 ? -0.15 : 0));
-    o.m = fb(x, y, 4, 4, s + 7, per) * 0.6 + hashDaPeca(id, s + 13) * 0.5;
+    if (!soRelevo) o.m = fb(x, y, 4, 4, s + 7, per) * 0.6 + hashDaPeca(id, s + 13) * 0.5;
     o.id = id;
   },
 
@@ -1072,7 +1075,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
 
     const escorrido = fb(x, y, 48, 3, s + 9, per, 2);
     o.t = t;
-    o.m = fb(x, y, 6, 6, s + 7, per) * 0.42 + escorrido * 0.28 + 0.34 * (1 - entre(0.015, 0.09, du)) + 0.22 * (1 - entre(0, 0.12, v)) + 0.24 * pertoRebite + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 6, 6, s + 7, per) * 0.42 + escorrido * 0.28 + 0.34 * (1 - entre(0.015, 0.09, du)) + 0.22 * (1 - entre(0, 0.12, v)) + 0.24 * pertoRebite + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -1133,7 +1136,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
 
     const depressao = (1 - sen) * 0.5;
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.55 + fb(x, y, 28, 4, s + 9, per) * 0.2 + 0.34 * depressao + 0.16 * entre(0.55, 1, v) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.55 + fb(x, y, 28, 4, s + 9, per) * 0.2 + 0.34 * depressao + 0.16 * entre(0.55, 1, v) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -1187,7 +1190,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = 0.48 + manchaCana + (fb(x, y, 6, 4, s + 7, per) - 0.5) * 0.34 + (capa ? 0.04 : 0.1) - 0.15 * calomboNo;
+    if (!soRelevo) o.m = 0.48 + manchaCana + (fb(x, y, 6, 4, s + 7, per) - 0.5) * 0.34 + (capa ? 0.04 : 0.1) - 0.15 * calomboNo;
     o.h = lim(h + (fibra - 0.5) * 0.025);
     o.id = id;
   },
@@ -1250,7 +1253,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.6 + 0.28 * (1 - entre(0.01, 0.12, dBorda)) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.6 + 0.28 * (1 - entre(0.01, 0.12, dBorda)) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -1308,7 +1311,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     // Pátina esbranquiçada / carbonato de chumbo escorrendo dos rolos e dos degraus.
     const escorrido = fb(x, y, 32, 3, s + 9, per, 2);
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.44 + escorrido * 0.3 + 0.26 * (1 - entre(0.02, 0.14, du)) + 0.16 * (1 - entre(0, 0.18, v)) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.44 + escorrido * 0.3 + 0.26 * (1 - entre(0.02, 0.14, du)) + 0.16 * (1 - entre(0, 0.18, v)) + manchaPeca;
     o.h = lim(h);
     o.id = id;
   },
@@ -1358,7 +1361,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     if (v < 0.045) t -= 0.14 * (1 - v / 0.045);
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.65 + 0.24 * (1 - entre(0.008, 0.06, dBorda)) + manchaPeca;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.65 + 0.24 * (1 - entre(0.008, 0.06, dBorda)) + manchaPeca;
     o.h = lim(h);
     o.id = id;
     if (dBorda < 0.012) o.especular = 0.06;
@@ -1423,7 +1426,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
     }
 
     o.t = t;
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.5;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.5;
     o.h = lim(h);
     o.id = id;
     o.especular = spec;
@@ -1458,7 +1461,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
 
       o.h = lim(0.62 + 0.28 * coroa + (noCruz ? 0.08 : 0) + (graoFerro - 0.5) * 0.02);
       o.t = lim(0.1 + 0.16 * coroa + (noCruz ? 0.1 : 0) + (graoFerro - 0.5) * 0.05);
-      o.m = fb(x, y, 6, 6, s + 7, per) * 0.5;
+      if (!soRelevo) o.m = fb(x, y, 6, 6, s + 7, per) * 0.5;
       o.id = id;
       o.alfa = 1.0;
       o.especular = 0.25;
@@ -1477,7 +1480,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
 
     o.h = lim(0.24 + 0.05 * bordaMassa + (ondaVidro - 0.5) * 0.02);
     o.t = lim(0.5 + tomPeca + reflexo - 0.14 * bordaMassa + (ondaVidro - 0.5) * 0.06);
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.35 + 0.25 * bordaMassa;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.35 + 0.25 * bordaMassa;
     o.id = id;
     o.alfa = 0.35 + 0.12 * bordaMassa;
     o.especular = 0.85;
@@ -1515,7 +1518,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
       const arco = Math.sqrt(Math.max(0, 1 - (1 - perfil) * (1 - perfil)));
       o.h = lim(0.68 + 0.24 * arco);
       o.t = lim(0.08 + 0.14 * arco);
-      o.m = fb(x, y, 6, 6, s + 7, per) * 0.4;
+      if (!soRelevo) o.m = fb(x, y, 6, 6, s + 7, per) * 0.4;
       o.id = id;
       o.alfa = 1.0;
       o.especular = 0.2;
@@ -1545,7 +1548,7 @@ const AMOSTRADORES: Record<PadraoDeCobertura, AmostradorInterno> = {
 
     o.h = lim(0.24 + 0.12 * (1 - dCentro) + (vidroTex - 0.5) * 0.03);
     o.t = lim(0.42 + 0.34 * (1 - dCentro) + brilho + (vidroTex - 0.5) * 0.12);
-    o.m = fb(x, y, 5, 5, s + 7, per) * 0.35;
+    if (!soRelevo) o.m = fb(x, y, 5, 5, s + 7, per) * 0.35;
     o.id = id;
     o.alfa = 0.45;
     o.especular = 0.8;
@@ -1589,9 +1592,11 @@ export function amostrarPontoContinuo(
 /** Devolve um amostrador contínuo vinculado ao material e à semente (sem busca de mapa por pixel). */
 export function amostradorContinuo(m: Material, semente = 1): AmostradorDeCobertura {
   const fn = AMOSTRADORES[padraoDe(m)], s = Math.floor(semente) * 101 + 7;
-  return (u, v, saida) => {
+  return (u, v, saida, relevo = false) => {
     limparExtras(saida);
+    soRelevo = relevo;
     fn(u, v, s, saida, false);
+    soRelevo = false;
   };
 }
 
