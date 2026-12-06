@@ -117,7 +117,7 @@ export const PRESETS_DE_LUZ: readonly PresetDeLuz[] = [
   { id: 'neon', nome: 'Néon', descricao: 'Luz azulada de letreiro', radius: 5, color: '#7af0ff', intensity: 1.1, flicker: 0.08, power: 'grid', cone: null },
   { id: 'luar', nome: 'Luz mágica', descricao: 'Brilho frio e suave', radius: 10, color: '#9fb7ff', intensity: 0.6, flicker: 0, power: 'magic', cone: null },
   { id: 'feixe', nome: 'Feixe do alto', descricao: 'Luz que cai de uma abertura no teto, com raios', radius: 7, color: '#dcecff', intensity: 1.5, flicker: 0, power: 'magic', cone: null, rays: true },
-  { id: 'lanterna', nome: 'Lanterna', descricao: 'Facho de bateria', radius: 9, color: '#fff0cc', intensity: 1, flicker: 0, power: 'battery', cone: 60 },
+  { id: 'lanterna', nome: 'Lanterna', descricao: 'Facho de bateria', radius: 9, color: '#e2f0ff', intensity: 1, flicker: 0, power: 'battery', cone: 60 },
   { id: 'holofote', nome: 'Holofote', descricao: 'Facho fechado e longo', radius: 14, color: '#ffffff', intensity: 1.4, flicker: 0, power: 'grid', cone: 30 },
   { id: 'farol', nome: 'Farol', descricao: 'Facho aberto, de longe', radius: 16, color: '#fff7d6', intensity: 1.2, flicker: 0, power: 'grid', cone: 45 },
   { id: 'lucerna', nome: 'Lucerna', descricao: 'Lamparina de óleo romana', radius: 3.5, color: '#ffc27a', intensity: 0.75, flicker: 0.2, power: 'fire', cone: null },
