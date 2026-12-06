@@ -108,6 +108,7 @@ export const MATERIAIS: Readonly<Record<string, Material>> = Object.fromEntries(
   m('mosaico.romano', 'Mosaico romano', 'piso', '#e6dcc4', '#1e1a18', '#f4ecd8', 'mosaico', { borda: '#9a3a22', ouro: '#b8843a' }),
   m('mosaico.medalhao', 'Mosaico com medalhão', 'piso', '#e6dcc4', '#1e1a18', '#f4ecd8', 'medalhao', { borda: '#9a3a22', ouro: '#b8843a' }),
   m('terracota.quadrada', 'Terracota quadrada', 'piso', '#ad5e3c', '#a05436', '#bc6c44', 'xadrez', { lado: 0.33, borda: '#5e3422' }),
+  m('lajes.tumba', 'Lajes claras de tumba', 'piso', '#bfb092', '#6e6048', '#d9ccae', 'lajes-grandes', { lado: 1.4 }),
   m('lajes.arenito', 'Lajes de arenito', 'piso', '#c4a476', '#6e5434', '#dcc49a', 'lajes-rusticas'),
   m('tatami', 'Tatami', 'piso', '#b8b070', '#7a7440', '#d4cc8e', 'tatami', { borda: '#1e2a22' }),
   m('tabuas.laqueadas', 'Tábuas laqueadas', 'piso', '#4a1e14', '#200a06', '#6e3420', 'tabuas'),
