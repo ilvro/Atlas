@@ -202,6 +202,12 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
             dizer({ tipo: 'alternar-porta', id });
           }
         : undefined,
+      aoInteragirObjetoRemoto: remoto
+        ? id => {
+            if (controleRemoto.peek() !== 'livres') return;
+            dizer({ tipo: 'interagir-objeto', id });
+          }
+        : undefined,
       aoPingar: remoto && barramento
         ? pontoPing => {
             const atual = store?.documento ?? doc.value;

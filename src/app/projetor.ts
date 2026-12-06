@@ -7,6 +7,7 @@ import type { PassoDeMomento } from '../domain/momentos.ts';
 import { mostrarPvNoProjetor, recursosDaPeca, recursosDasFichas } from './fichas.ts';
 import { ROTULO_ARRASTO_REMOTO } from './mover-peca-remota.ts';
 import { controleJogadores, movimentoLivre, type ControleJogadores } from './modo.ts';
+import { ehObjetoInteragivelRemoto } from '../domain/interagiveis.ts';
 import { recursosParaOProjetor } from '../domain/fichas.ts';
 import { projetarParaJogadores } from '../domain/projecao.ts';
 import { projetarParaRemoto } from '../domain/projecao-remota.ts';
@@ -33,9 +34,9 @@ export const nomeDoCanalEventosDaSala = (salaId: string): string => `sala:${sala
 /** Os canais em que o projetor ouve e fala: no modo remoto só o da sala; no local, o do mapa e o global. */
 export const canaisDoProjetor = (mapaId: string, salaId?: string): string[] =>
   salaId ? [nomeDoCanalDaSala(salaId)] : [nomeDoCanalDoProjetor(mapaId), CANAL_PROJETOR_GLOBAL];
-/** O que o projetor pode dizer: no modo remoto `ola`, `pedir-retrato` e `alternar-porta` (a casca filtra); o resto (`tamanho`, `soltou`, `tchau`) é do mestre. */
+/** O que o projetor pode dizer: no modo remoto `ola`, `pedir-retrato`, `alternar-porta` e `interagir-objeto` (a casca filtra); o resto (`tamanho`, `soltou`, `tchau`) é do mestre. */
 export const projetorPodeDizer = (m: { tipo: string }, remoto: boolean): boolean =>
-  !remoto || m.tipo === 'ola' || m.tipo === 'pedir-retrato' || m.tipo === 'alternar-porta';
+  !remoto || m.tipo === 'ola' || m.tipo === 'pedir-retrato' || m.tipo === 'alternar-porta' || m.tipo === 'interagir-objeto';
 
 /** ID do mapa que o projetor está exibindo (desacoplado da aba ativa no editor). */
 export const mapaNoProjetorId = signal<string | null>(null);
@@ -92,7 +93,8 @@ export type MensagemDoProjetor =
   | { tipo: 'soltou' }
   | { tipo: 'tchau' }
   | { tipo: 'pedir-retrato'; id: string }
-  | { tipo: 'alternar-porta'; id: string };
+  | { tipo: 'alternar-porta'; id: string }
+  | { tipo: 'interagir-objeto'; id: string };
 
 /** O que o publicador manda só à ponte remota: o mapa está sem névoa, e o `estado` dele não deve sair até o mestre confirmar. `nome` é só para a tela do mestre. */
 export interface AvisoSemNevoa { tipo: 'aviso-sem-nevoa'; mapa: string; nome: string }
@@ -180,6 +182,7 @@ export function iniciarPublicacao(
   s: SessaoDeEdicao,
   lerAsset: (id: string) => Promise<Blob | null>,
   aoAlternarPorta?: (id: string) => void,
+  aoInteragirObjeto?: (id: string) => void,
 ): Publicador {
   const id = s.store.documento.id;
   if (typeof BroadcastChannel !== 'function') {
@@ -392,6 +395,12 @@ export function iniciarPublicacao(
       if (!o || (o.kind !== 'door' && o.kind !== 'secret') || o.state === 'locked') return;
       if (o.kind === 'secret' && !m.session.revealed.includes(o.id)) return;
       aoAlternarPorta?.(msg.id);
+    } else if (msg.tipo === 'interagir-objeto' && typeof msg.id === 'string' && msg.id) {
+      if (controleJogadores.peek() !== 'livres') return;
+      const m = s.store.documento;
+      const o = m.props[msg.id];
+      if (!o || o.oculto || !ehObjetoInteragivelRemoto(o)) return;
+      aoInteragirObjeto?.(msg.id);
     } else if (msg.tipo === 'tchau') { projetorRemotoConectado.value = false; ultimoEstadoRemotoJson = null; }
   };
   canalRemoto.postMessage({ tipo: 'precisa-ola' });

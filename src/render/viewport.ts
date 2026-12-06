@@ -41,7 +41,8 @@ import { criarRetratos } from './retratos.ts';
 import { ajustarGradePorAlinhamento, celulasHexagonaisVisiveis, deltaEncaixado, encaixar, intersecoesDaGrade, linhasDaGrade, segmentosTracejados } from './grade.ts';
 import { LARGURA_DA_ABERTURA, comandoDeComodoPorContorno, comandoDoPincelDeTerreno, pontoPreso45, type Ferramenta, type Pincel } from './pincel.ts';
 import { corDaLinhaDeNivel, criarLinhasDeNivel } from './linhas-de-nivel.ts';
-import { alvoEm, alvosNaCaixa, alvosNoLaco, caixaDaSelecao, caixaDe, combinarSelecao, ehMovel, mesmoAlvo, type Alvo, type AlvoMovel, type Caixa } from './selecao.ts';
+import { alvoEm, alvoInterativoRemotoEm, alvosNaCaixa, alvosNoLaco, caixaDaSelecao, caixaDe, combinarSelecao, ehMovel, mesmoAlvo, type Alvo, type AlvoMovel, type Caixa } from './selecao.ts';
+import { ehObjetoInteragivelRemoto } from '../domain/interagiveis.ts';
 
 export type { Ferramenta } from './pincel.ts';
 export const colecaoDaFerramenta = (f: Ferramenta): ColecaoLivre | null => ({ luz: 'lights', objeto: 'props', peca: 'tokens', regiao: 'regions' } as Partial<Record<Ferramenta, ColecaoLivre>>)[f] ?? null;
@@ -85,6 +86,8 @@ export interface PonteViewport {
   aoArrastarPecaRemota?(peca: Peca, para: Ponto, emArrasto?: boolean): Promise<boolean>;
   /** No projetor remoto com jogadores livres, clicar numa porta pede para abri-la ou fechá-la. */
   aoAlternarPortaRemota?(id: string): void;
+  /** No projetor remoto com jogadores livres, clicar num baú/gaveta/interruptor pede para interagir com ele. */
+  aoInteragirObjetoRemoto?(id: string): void;
   /** Ping no mapa (R15b): Alt+clique (mestre/jogador) ou segurar 400 ms num ponto vazio (jogador remoto). */
   aoPingar?(ponto: Ponto): void;
   /** Na sessão, arrastar uma peça a leva de célula em célula e as outras coisas só se selecionam. */
@@ -207,7 +210,7 @@ const LIMIAR_ARRASTO = 4;
 const COR_PADRAO_ACENTO = 0xe91d25;
 
 type Interacao =
-  | { tipo: 'pan'; botao: number; x0: number; y0: number; camera0: Camera; moveu: boolean; portaId?: string }
+  | { tipo: 'pan'; botao: number; x0: number; y0: number; camera0: Camera; moveu: boolean; alvoRemoto?: { tipo: 'porta' | 'objeto'; id: string } }
   | { tipo: 'mover'; hit: Alvo; alvos: AlvoMovel[]; origem: Ponto; ref: Ponto; aplicado: Ponto; gesto: Gesto | null; x0: number; y0: number; estavaNaSelecao: boolean; ctrl: boolean }
   | { tipo: 'peca'; id: string; de: Ponto; para: Ponto; offset: Ponto; dirRef: Ponto; dirAtual?: number; motivo: string | null; livre: boolean; semGrade: boolean; gesto: Gesto | null; pendente: boolean; x0: number; y0: number; moveu: boolean }
   | { tipo: 'peca-remota'; id: string; de: Ponto; para: Ponto; offset: Ponto; motivo: string | null; semGrade: boolean; x0: number; y0: number; moveu: boolean; ultimoEnvio?: number; emVoo?: boolean }
@@ -1075,12 +1078,16 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
       if (e.button === 0 || e.button === 1 || e.button === 2) {
         canvas.setPointerCapture(e.pointerId);
         const [tx, ty] = telaDe(e);
-        const hitPorta = e.button === 0 && !e.altKey && ponte.aoAlternarPortaRemota && ponte.podeMoverPecaRemota?.() !== false
-          ? alvoEm(doc(), mundoDe(e), px(8))
+        const hitRemoto = e.button === 0 && !e.altKey && (ponte.aoAlternarPortaRemota || ponte.aoInteragirObjetoRemoto) && ponte.podeMoverPecaRemota?.() !== false
+          ? alvoInterativoRemotoEm(doc(), mundoDe(e), px(8))
           : null;
-        const portaId = hitPorta?.colecao === 'openings' && doc().openings[hitPorta.id]?.kind === 'door' ? hitPorta.id : undefined;
-        interacao = { tipo: 'pan', botao: e.button, x0: tx, y0: ty, camera0: camera, moveu: false, ...(portaId ? { portaId } : {}) };
-        if (e.button === 0 && ponte.aoPingar && !portaId) {
+        const alvoRemoto = hitRemoto?.colecao === 'openings' && ponte.aoAlternarPortaRemota
+          ? { tipo: 'porta' as const, id: hitRemoto.id }
+          : hitRemoto?.colecao === 'props' && ponte.aoInteragirObjetoRemoto
+            ? { tipo: 'objeto' as const, id: hitRemoto.id }
+            : undefined;
+        interacao = { tipo: 'pan', botao: e.button, x0: tx, y0: ty, camera0: camera, moveu: false, ...(alvoRemoto ? { alvoRemoto } : {}) };
+        if (e.button === 0 && ponte.aoPingar && !alvoRemoto) {
           const pontoPing = mundoDe(e);
           cancelarRelogioPing();
           relogioPing = setTimeout(() => {
@@ -1154,7 +1161,7 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
       }
       if (hit) {
         ponte.definirSelecao(e.shiftKey ? combinarSelecao(sel, [hit], 'alternar') : [hit]);
-        const interacaoImediata = hit.colecao === 'openings' || (hit.colecao === 'props' && m.props[hit.id]?.interaction && m.props[hit.id]!.interaction!.kind !== 'clue' && m.props[hit.id]!.interaction!.kind !== 'note' && m.props[hit.id]!.interaction!.kind !== 'stairs');
+        const interacaoImediata = hit.colecao === 'openings' || (hit.colecao === 'props' && !!m.props[hit.id] && ehObjetoInteragivelRemoto(m.props[hit.id]!));
         if (interacaoImediata && !e.shiftKey) ponte.aoInteragir?.(hit);   // clicar numa porta a abre ou fecha; Shift+clique só a seleciona
         return;
       }
@@ -1203,7 +1210,11 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
         const hit = alvoEm(m, ponteiro!, px(8));
         const pode = ponte.podeMoverPecaRemota?.() !== false;
         const sobrePeca = !!ponte.pecaDoJogador && pode && hit?.colecao === 'tokens' && !!m.tokens[hit.id] && ponte.pecaDoJogador(m.tokens[hit.id]!);
-        const sobrePorta = !!ponte.aoAlternarPortaRemota && pode && hit?.colecao === 'openings' && m.openings[hit.id]?.kind === 'door';
+        const hitRemoto = !sobrePeca && pode && (ponte.aoAlternarPortaRemota || ponte.aoInteragirObjetoRemoto)
+          ? alvoInterativoRemotoEm(m, ponteiro!, px(8))
+          : null;
+        const sobrePorta = (hitRemoto?.colecao === 'openings' && !!ponte.aoAlternarPortaRemota)
+          || (hitRemoto?.colecao === 'props' && !!ponte.aoInteragirObjetoRemoto);
         if (sobrePeca !== sobrePecaDoJogador || sobrePorta !== sobrePortaRemota) {
           sobrePecaDoJogador = sobrePeca;
           sobrePortaRemota = sobrePorta;
@@ -1389,8 +1400,9 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
       const m = doc(), sel = ponte.selecao();
       if (i.tipo === 'pan') {
         if (!i.moveu && i.botao === 2 && !cancelado) { const p = mundoDe(e); ponte.aoMenuContexto({ tela: [e.clientX, e.clientY], mundo: p, alvo: alvoEm(m, p, px(8)) }); }
-        else if (!i.moveu && i.botao === 0 && !cancelado && i.portaId && ponte.aoAlternarPortaRemota && ponte.podeMoverPecaRemota?.() !== false) {
-          ponte.aoAlternarPortaRemota(i.portaId);
+        else if (!i.moveu && i.botao === 0 && !cancelado && i.alvoRemoto && ponte.podeMoverPecaRemota?.() !== false) {
+          if (i.alvoRemoto.tipo === 'porta') ponte.aoAlternarPortaRemota?.(i.alvoRemoto.id);
+          else ponte.aoInteragirObjetoRemoto?.(i.alvoRemoto.id);
         }
       } else if (i.tipo === 'mover') {
         if (i.gesto) { if (cancelado) i.gesto.cancelar(); else i.gesto.concluir(); }

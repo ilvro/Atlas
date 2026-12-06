@@ -3,6 +3,7 @@ import { caixaDasCelulas, comprimentoDaParede, pontoNaParede, projetarNaParede }
 import { COLECOES_LIVRES, type ColecaoLivre, type MapaAtlas, type Objeto, type Ponto } from '../domain/mapa.ts';
 import { ACERVO } from '../procedural/acervo.ts';
 import { camadaDoObjeto } from '../domain/camadas.ts';
+import { ehObjetoInteragivelRemoto } from '../domain/interagiveis.ts';
 
 /** O que o mestre pode selecionar: itens soltos (que também se movem) e a construção (cômodos, paredes, aberturas). */
 export type ColecaoSelecionavel = ColecaoLivre | 'rooms' | 'walls' | 'openings';
@@ -86,6 +87,33 @@ export function alvoEm(mapa: MapaAtlas, ponto: Ponto, tolerancia = 0): Alvo | nu
       }
       const caixa = caixaDe(mapa, alvo);
       if (caixa && ponto[0] >= caixa.x0 - tolerancia && ponto[0] <= caixa.x1 + tolerancia && ponto[1] >= caixa.y0 - tolerancia && ponto[1] <= caixa.y1 + tolerancia) return alvo;
+    }
+  }
+  return null;
+}
+
+/** Alvo interativo para jogador no projetor remoto (portas destrancadas e baús/objetos interativos); ignora luzes, peças e cenário comum. */
+export function alvoInterativoRemotoEm(mapa: MapaAtlas, ponto: Ponto, tolerancia = 0): Alvo | null {
+  for (const id of Object.keys(mapa.openings).reverse()) {
+    const a = mapa.openings[id]!;
+    if ((a.kind !== 'door' && a.kind !== 'secret') || a.state === 'locked') continue;
+    const p = mapa.walls[a.wallId];
+    if (!p) continue;
+    const r = projetarNaParede(p, ponto), centro = a.at * comprimentoDaParede(p);
+    if (Math.abs(r.dist - centro) <= a.width / 2 + tolerancia && r.distancia <= p.thickness / 2 + 0.1 + tolerancia) {
+      return { colecao: 'openings', id };
+    }
+  }
+  const propIds = Object.entries(mapa.props)
+    .map(([id, o], idx) => ({ id, camada: camadaDoObjeto(o), idx }))
+    .sort((a, b) => b.camada - a.camada || b.idx - a.idx)
+    .map(x => x.id);
+  for (const id of propIds) {
+    const o = mapa.props[id]!;
+    if (o.oculto || !ehObjetoInteragivelRemoto(o)) continue;
+    if (o.elevation !== 'wall' && pontoNoObjeto(o, ponto, tolerancia)) return { colecao: 'props', id };
+    if (o.elevation === 'wall' && Math.hypot(ponto[0] - o.position[0], ponto[1] - o.position[1]) <= 0.35 + tolerancia) {
+      return { colecao: 'props', id };
     }
   }
   return null;

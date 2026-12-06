@@ -1169,3 +1169,86 @@ test('caixaDosJogadores: ameaça da iniciativa fora da vista dos jogadores não 
   const c = caixaDosJogadores(m, 16 / 9, 5, undefined, 'orc');
   assert.ok(Math.abs((c.x0 + c.x1) / 2 - 4.5) < 0.01, 'fica nos jogadores');
 });
+
+test('alvoInterativoRemotoEm encontra portas e baús mesmo sob luzes ou peças e ignora portas trancadas e objetos ocultos', async () => {
+  const { alvoInterativoRemotoEm } = await import('../../src/render/selecao.ts');
+  const { novoObjeto, novaPeca } = await import('../../src/domain/fabrica.ts');
+  const m = criarMapa({ id: 'mapa-hit-remoto', nome: 'Hit' });
+  m.walls.w1 = { id: 'w1', path: [[0, 5], [10, 5]], thickness: 0.2, height: 2.6, material: 'alvenaria', kind: 'wall', blocks: { move: true, sight: true, light: true }, drop: null, source: null };
+  m.openings.p1 = { id: 'p1', wallId: 'w1', at: 0.3, width: 1.0, kind: 'door', state: 'closed', swing: 'a', material: 'madeira', som: null };
+  m.openings.p2 = { id: 'p2', wallId: 'w1', at: 0.6, width: 1.0, kind: 'secret', state: 'closed', swing: 'a', material: 'madeira', som: null };
+  m.openings.p3 = { id: 'p3', wallId: 'w1', at: 0.85, width: 1.0, kind: 'door', state: 'locked', swing: 'a', material: 'madeira', som: null };
+  // Luz e peça exatamente em cima da porta p1 (x = 3, y = 5)
+  m.lights.l1 = novaLuz([3, 5], { id: 'l1' });
+  m.tokens.t1 = novaPeca([3, 5], 'Outro', { id: 't1', player: false });
+  // Baú comum (sem interaction configurada) em (2, 2), com luz em cima
+  m.props.bau1 = novoObjeto([2, 2], { id: 'bau1', source: { kind: 'recipe', recipe: 'bau', seed: 1, params: { aberto: 0 } } });
+  m.lights.l2 = novaLuz([2, 2], { id: 'l2' });
+  // Baú oculto em (6, 2) e objeto comum não interativo em (8, 2)
+  m.props.bauOculto = novoObjeto([6, 2], { id: 'bauOculto', oculto: true, source: { kind: 'recipe', recipe: 'bau', seed: 2, params: { aberto: 0 } } });
+  m.props.cadeira = novoObjeto([8, 2], { id: 'cadeira', source: { kind: 'recipe', recipe: 'catre', seed: 3, params: {} } });
+
+  assert.deepEqual(alvoInterativoRemotoEm(m, [3, 5], 0.15), { colecao: 'openings', id: 'p1' });
+  assert.deepEqual(alvoInterativoRemotoEm(m, [6, 5], 0.15), { colecao: 'openings', id: 'p2' });
+  assert.equal(alvoInterativoRemotoEm(m, [8.5, 5], 0.15), null);
+  assert.deepEqual(alvoInterativoRemotoEm(m, [2, 2], 0.15), { colecao: 'props', id: 'bau1' });
+  assert.equal(alvoInterativoRemotoEm(m, [6, 2], 0.15), null);
+  assert.equal(alvoInterativoRemotoEm(m, [8, 2], 0.15), null);
+});
+
+test('interagir alterna aberto (0/1) em baús com e sem interaction configurada', async () => {
+  const { criarStore } = await import('../../src/state/store.ts');
+  const { novoObjeto } = await import('../../src/domain/fabrica.ts');
+  const m = criarMapa({ id: 'mapa-baus', nome: 'Baús' });
+  m.props.b1 = novoObjeto([2, 2], { id: 'b1', source: { kind: 'recipe', recipe: 'bau', seed: 1, params: {} } });
+  m.props.b2 = novoObjeto([4, 2], {
+    id: 'b2',
+    source: { kind: 'recipe', recipe: 'bau-de-tesouro', seed: 2, params: { aberto: 0 } },
+    interaction: { kind: 'drawer', on: false, targets: [], clue: null, sound: null },
+  });
+  const st = criarStore(m, { salvo: true });
+  st.executar({ tipo: 'interagir', id: 'b1' });
+  assert.equal((st.documento.props.b1!.source as { params: Record<string, unknown> }).params.aberto, 1);
+  st.executar({ tipo: 'interagir', id: 'b1' });
+  assert.equal((st.documento.props.b1!.source as { params: Record<string, unknown> }).params.aberto, 0);
+
+  st.executar({ tipo: 'interagir', id: 'b2' });
+  assert.equal(st.documento.props.b2!.interaction?.on, true);
+  assert.equal((st.documento.props.b2!.source as { params: Record<string, unknown> }).params.aberto, 1);
+  st.executar({ tipo: 'interagir', id: 'b2' });
+  assert.equal(st.documento.props.b2!.interaction?.on, false);
+  assert.equal((st.documento.props.b2!.source as { params: Record<string, unknown> }).params.aberto, 0);
+});
+
+test('projetor remoto aceita interagir-objeto em controle livres para baús e gavetas e recusa em modo mestre ou ocultos', async () => {
+  const { controleJogadores } = await import('../../src/app/modo.ts');
+  const { projetorPodeDizer } = await import('../../src/app/projetor.ts');
+  const { novoObjeto } = await import('../../src/domain/fabrica.ts');
+  assert.equal(projetorPodeDizer({ tipo: 'interagir-objeto' }, true), true);
+
+  const mapa = criarMapa({ id: 'mapa-obj-remoto', nome: 'Baú Remoto' });
+  mapa.props.bau1 = novoObjeto([3, 3], { id: 'bau1', source: { kind: 'recipe', recipe: 'bau-pintado', seed: 1, params: { aberto: 0 } } });
+  mapa.props.oculto = novoObjeto([5, 3], { id: 'oculto', oculto: true, source: { kind: 'recipe', recipe: 'bau', seed: 2, params: { aberto: 0 } } });
+  mapa.props.comum = novoObjeto([7, 3], { id: 'comum', source: { kind: 'recipe', recipe: 'catre', seed: 3, params: {} } });
+  const sess = criarSessao(mapa, criarRepoMock({ [mapa.id]: mapa }), { salvo: true });
+  const acionados: string[] = [];
+  const pub = iniciarPublicacao(sess, async () => null, undefined, id => acionados.push(id));
+  const remoto = new BroadcastChannel(CANAL_PROJETOR_REMOTO);
+  const antes = controleJogadores.peek();
+  try {
+    controleJogadores.value = 'livres';
+    remoto.postMessage({ tipo: 'interagir-objeto', id: 'bau1' });
+    remoto.postMessage({ tipo: 'interagir-objeto', id: 'oculto' });
+    remoto.postMessage({ tipo: 'interagir-objeto', id: 'comum' });
+    await esperar(50);
+    assert.deepEqual(acionados, ['bau1']);
+
+    controleJogadores.value = 'mestre';
+    remoto.postMessage({ tipo: 'interagir-objeto', id: 'bau1' });
+    await esperar(50);
+    assert.deepEqual(acionados, ['bau1']);
+  } finally {
+    controleJogadores.value = antes;
+    pub.parar(); remoto.close(); sess.fechar();
+  }
+});

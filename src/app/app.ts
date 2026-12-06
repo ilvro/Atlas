@@ -12,7 +12,7 @@ import { duplicarParaNovaSessao, criarMapa, type MapaAtlas, type Ponto } from '.
 import { ehMultiandar, listaDeAndares, mapaDoAndar } from '../domain/andares.ts';
 import { copiasDe, nomeDoAlvo, novaLuz, novaPeca, novaRegiao, novoObjeto } from '../domain/fabrica.ts';
 import { interagiveisPerto } from '../domain/interacao.ts';
-import { ROTULO_DA_INTERACAO } from '../domain/interagiveis.ts';
+import { ehObjetoInteragivelRemoto, objetoAberto, ROTULO_DA_INTERACAO } from '../domain/interagiveis.ts';
 import { secretaOculta } from '../domain/nevoa.ts';
 import { presetDeClima } from '../domain/presets.ts';
 import { faiscar, flutuar, ponto } from '../fx/fx.ts';
@@ -450,6 +450,7 @@ export function sincronizarPublicador(): void {
     sessaoAlvo,
     async assetId => (await s?.repo.obterAsset(assetId))?.blob ?? null,
     id => alternarPorta(id, undefined, sessaoAlvo),
+    id => usarObjeto(id, sessaoAlvo),
   );
 }
 
@@ -1150,14 +1151,22 @@ function emitirInspecionado(id: string): void {
   try { b.emitir('atlas.inspecionado', { mapa: refDoMapa(m), alvo: criarRef('atlas', 'objeto', `${m.id}/${id}`), ...(nome ? { nome } : {}) }); } catch (erro) { console.warn('Atlas: não consegui emitir atlas.inspecionado', erro); }
 }
 
-/** Usa um objeto interativo (interruptor, gaveta ou nota) na sessão; é UMA entrada de histórico. */
-export function usarObjeto(id: string): void {
-  const s = sessao.value; if (!s) return;
-  const o = s.doc.value.props[id]; if (!o?.interaction) return;
+/** Usa um objeto interativo (interruptor, gaveta, baú ou nota) na sessão; é UMA entrada de histórico. */
+export function usarObjeto(id: string, sessaoAlvo: SessaoDeEdicao | null = sessao.value): void {
+  const s = sessaoAlvo; if (!s) return;
+  const o = s.doc.value.props[id];
+  if (!o) return;
+  const inter = o.interaction;
+  if (!inter) {
+    if (!ehObjetoInteragivelRemoto(o)) return;
+    const abrir = !objetoAberto(o);
+    try { s.store.executar({ tipo: 'interagir', id }, { rotulo: abrir ? 'Abrir baú' : 'Fechar baú' }); } catch (erro) { avisar(erro instanceof Error ? erro.message : String(erro), { tipo: 'erro' }); tocar('erro'); return; }
+    tocar('gaveta');
+    return;
+  }
   emitirInspecionado(id);
-  if (o.interaction.kind === 'clue') { void abrirInspecao(o.interaction.clue, o.id); return; }
-  if (o.interaction.kind === 'note') {
-    const inter = o.interaction;
+  if (inter.kind === 'clue') { void abrirInspecao(inter.clue, o.id); return; }
+  if (inter.kind === 'note') {
     const titulo = inter.noteTitle?.trim() || nomeDoAlvo('props', o) || 'Nota';
     const texto = inter.note?.trim() || 'Sem anotações.';
     notaDeObjetoAberta.value = { id, titulo, texto, gmOnly: inter.gmOnly ?? false };
@@ -1166,9 +1175,8 @@ export function usarObjeto(id: string): void {
     return;
   }
   // O `sound` do objeto (um efeito do Jukebox) também toca no lugar do sintetizado.
-  try { s.store.executar({ tipo: 'interagir', id }, { rotulo: ROTULO_DA_INTERACAO[o.interaction.kind] }); } catch (erro) { avisar(erro instanceof Error ? erro.message : String(erro), { tipo: 'erro' }); tocar('erro'); return; }
-  const dele = o.interaction;
-  void tocarSomEscolhido(servicos.peek()?.barramento, dele.sound, () => tocar(dele.kind === 'switch' ? 'interruptor' : 'gaveta'));
+  try { s.store.executar({ tipo: 'interagir', id }, { rotulo: ROTULO_DA_INTERACAO[inter.kind] }); } catch (erro) { avisar(erro instanceof Error ? erro.message : String(erro), { tipo: 'erro' }); tocar('erro'); return; }
+  void tocarSomEscolhido(servicos.peek()?.barramento, inter.sound, () => tocar(inter.kind === 'switch' ? 'interruptor' : 'gaveta'));
 }
 
 /** Enter com uma peça selecionada: interage com a porta mais perto (a que está à frente dela, se houver duas). */

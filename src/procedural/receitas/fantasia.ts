@@ -22,7 +22,29 @@ export const RECEITAS_DE_FANTASIA: Receita[] = [
     campos: [{ id: 'cobertor', rotulo: 'Coberta', tipo: 'material', padrao: 'tecido.verde', uso: 'objeto' }],
     gerar: p => { const r = mulberry32(p.seed); return piso([0.9, 1.9], [ret(0, 0, 0.9, 1.9, 'madeira.escura', 0.3, { raio: 0.03 }), ret(0, 0, 0.78, 1.78, PALHA, 0.4, { contorno: 'leve', detalhe: 2 }), ...Array.from({ length: 14 }, () => ret((r() - 0.5) * 0.7, (r() - 0.5) * 1.7, 0.22, 0.012, '#e0c878', 0.42, { dir: r() * Math.PI, contorno: false, semSombra: true, detalhe: 3 })), ret(0, 0.4, 0.74, 1.0, mat(p, 'cobertor', 'tecido.verde'), 0.55, { raio: 0.05, contorno: 'leve', detalhe: 2 }), ret(0, -0.72, 0.5, 0.3, '#d8c9a4', 0.6, { raio: 0.1, contorno: 'leve' })]); } },
   { id: 'bau', nome: 'Baú', categoria: 'armazenamento', tipo: 'piso', funcoes: ['quarto', 'taverna', 'porao', 'capela'], tags: ['bau', 'tesouro', 'madeira'], pegada: [0.9, 0.55], ...G,
-    gerar: () => piso([0.9, 0.55], [ret(0, 0, 0.9, 0.55, 'madeira.escura', 0.6, { raio: 0.05 }), ret(0, 0, 0.82, 0.47, 'madeira.media', 0.65, { contorno: 'leve', detalhe: 2 }), ...[-0.3, 0.3].map(x => ret(x, 0, 0.07, 0.55, 'ferro', 0.7, { contorno: false, semSombra: true, detalhe: 2 })), ret(0, 0, 0.1, 0.14, 'latao', 0.75, { raio: 0.02, contorno: 'leve', detalhe: 3 })]) },
+    campos: [{ id: 'aberto', rotulo: 'Aberto (0 não, 1 sim)', tipo: 'numero', padrao: 0, min: 0, max: 1, passo: 1 }],
+    gerar: p => {
+      const aberto = Math.round(num(p, 'aberto', 0, 0, 1)) === 1;
+      if (!aberto) {
+        return piso([0.9, 0.55], [ret(0, 0, 0.9, 0.55, 'madeira.escura', 0.6, { raio: 0.05 }), ret(0, 0, 0.82, 0.47, 'madeira.media', 0.65, { contorno: 'leve', detalhe: 2 }), ...[-0.3, 0.3].map(x => ret(x, 0, 0.07, 0.55, 'ferro', 0.7, { contorno: false, semSombra: true, detalhe: 2 })), ret(0, 0, 0.1, 0.14, 'latao', 0.75, { raio: 0.02, contorno: 'leve', detalhe: 3 })]);
+      }
+      return piso([0.9, 0.95], [
+        // Tampa tombada para trás (−y) com forro escuro e cintas de ferro
+        ret(0, -0.44, 0.88, 0.34, 'madeira.escura', 0.9, { raio: 0.04, detalhe: 1 }),
+        ret(0, -0.44, 0.78, 0.26, '#23160d', 0.92, { contorno: 'leve', detalhe: 1 }),
+        ...[-0.3, 0.3].map(x => ret(x, -0.44, 0.06, 0.32, 'ferro', 0.94, { contorno: false, semSombra: true, detalhe: 2 })),
+        // Caixa aberta com interior escuro e bordas de madeira
+        ret(0, 0, 0.9, 0.55, 'madeira.escura', 0.6, { raio: 0.05 }),
+        ret(0, 0, 0.82, 0.47, 'madeira.media', 0.64, { contorno: 'leve', detalhe: 2 }),
+        ret(0, 0, 0.72, 0.37, '#1a1009', 0.68, { contorno: 'leve', detalhe: 1 }),
+        ret(0, 0.02, 0.66, 0.3, '#2b1b10', 0.69, { contorno: false, semSombra: true, detalhe: 2 }),
+        ...[-0.3, 0.3].flatMap(x => [
+          ret(x, -0.23, 0.07, 0.09, 'ferro', 0.72, { contorno: false, semSombra: true, detalhe: 2 }),
+          ret(x, 0.23, 0.07, 0.09, 'ferro', 0.72, { contorno: false, semSombra: true, detalhe: 2 }),
+        ]),
+        ret(0, 0.24, 0.1, 0.08, 'latao', 0.75, { raio: 0.02, contorno: 'leve', detalhe: 3 }),
+      ]);
+    } },
   { id: 'prateleira.pocoes', nome: 'Prateleira de poções', categoria: 'armazenamento', tipo: 'piso', funcoes: ['forja', 'cozinha', 'biblioteca', 'quarto'], tags: ['pocoes', 'frascos', 'prateleira', 'alquimia'], pegada: [1.5, 0.4], ...G,
     campos: [{ id: 'largura', rotulo: 'Largura', tipo: 'numero', padrao: 1.5, min: 0.8, max: 3, passo: 0.1 }],
     gerar: p => { const w = num(p, 'largura', 1.5, 0.8, 3), r = mulberry32(p.seed), cores = ['#c0392b', '#2e86c1', '#27ae60', '#8e44ad', '#f1c40f', '#16a085']; return piso([w, 0.4], [ret(0, 0, w, 0.4, 'madeira.escura', 1.8, { raio: 0.02 }), ret(0, 0.02, w - 0.06, 0.32, 'madeira.media', 1.82, { contorno: 'leve', detalhe: 2 }), ...Array.from({ length: Math.round(w / 0.16) }, (_, i) => elipse(-w / 2 + 0.12 + i * 0.16, (r() - 0.5) * 0.12, 0.11 + r() * 0.04, 0.11 + r() * 0.04, cores[Math.floor(r() * cores.length)]!, 1.9 + r() * 0.05, { contorno: 'leve', detalhe: 3 }))]); } },

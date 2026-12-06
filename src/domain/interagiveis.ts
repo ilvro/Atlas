@@ -3,6 +3,29 @@ import type { MapaAtlas, Objeto } from './mapa.ts';
 
 export const ROTULO_DA_INTERACAO: Record<NonNullable<Objeto['interaction']>['kind'], string> = { switch: 'Interruptor', drawer: 'Gaveta', clue: 'Pista', note: 'Nota', stairs: 'Escada' };
 
+/** Receitas de baús e cofres que possuem estado visual `aberto` (0/1) e podem ser abertos diretamente na sessão. */
+export const RECEITAS_ABRIVEIS: ReadonlySet<string> = new Set(['bau', 'bau-pintado', 'bau-de-tesouro', 'cofre']);
+
+/** A receita do objeto tem estado visual `aberto` (0 fechado, 1 aberto)? */
+export function receitaSuportaAberto(o: Pick<Objeto, 'source'>): boolean {
+  return o.source.kind === 'recipe' && RECEITAS_ABRIVEIS.has(o.source.recipe);
+}
+
+/** O objeto está visualmente/logicamente aberto agora? */
+export function objetoAberto(o: Pick<Objeto, 'source' | 'interaction'>): boolean {
+  if (o.interaction?.kind === 'drawer') return o.interaction.on;
+  if (receitaSuportaAberto(o) && o.source.kind === 'recipe') {
+    return Math.round(Number(o.source.params.aberto ?? 0)) === 1;
+  }
+  return false;
+}
+
+/** O jogador remoto (ou clique direto na sessão) pode acionar este objeto (gaveta/baú, interruptor ou receita abrível)? */
+export function ehObjetoInteragivelRemoto(o: Pick<Objeto, 'source' | 'interaction'>): boolean {
+  if (o.interaction) return o.interaction.kind === 'drawer' || o.interaction.kind === 'switch';
+  return receitaSuportaAberto(o);
+}
+
 /** O cômodo onde o objeto está (o que ele guarda, ou o que a posição dele cai). */
 const comodoDo = (m: MapaAtlas, o: Objeto): string | null =>
   o.roomId ?? comodoEm(m, o.position, indiceDeCelulas(m, o.levelId ?? null));

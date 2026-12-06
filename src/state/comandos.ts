@@ -7,7 +7,7 @@ import { COLECOES_LIVRES, type Acabamento, type Andar, type Clima, type ColecaoL
 import { andarDe, mapaDoAndar } from '../domain/andares.ts';
 import { atualizarSalasDosObjetos } from '../domain/geometria.ts';
 import { desvincularLuz, sincronizarLuzesProprias } from '../domain/luz-propria.ts';
-import { alvosDoInterruptor } from '../domain/interagiveis.ts';
+import { alvosDoInterruptor, receitaSuportaAberto } from '../domain/interagiveis.ts';
 import { definirValor, iniciar, passo, podar } from '../domain/iniciativa.ts';
 import { celulasVisiveis, exploradoAgora, modoDeVisaoDaPeca, RES_NEVOA } from '../domain/nevoa.ts';
 import { anguloDoMovimento, bloqueioNoCaminho, centroDaCelula, ladoDoMovimento } from '../domain/movimento.ts';
@@ -371,12 +371,21 @@ function aplicar(m: MapaAtlas, c: Comando): void {
     }
     case 'interagir': {
       const o = m.props[c.id] ?? nao(`O objeto “${c.id}” não existe.`), i = o.interaction;
-      if (!i) nao('Este objeto não é interativo.');
-      else if (i.kind === 'clue') nao('As pistas chegam com a Fase 9.');
+      if (!i) {
+        if (receitaSuportaAberto(o) && o.source.kind === 'recipe') {
+          const aberto = Math.round(Number(o.source.params.aberto ?? 0)) === 1;
+          o.source = { ...o.source, params: { ...o.source.params, aberto: aberto ? 0 : 1 } };
+        } else {
+          nao('Este objeto não é interativo.');
+        }
+      } else if (i.kind === 'clue') nao('As pistas chegam com a Fase 9.');
       else if (i.kind === 'note' || i.kind === 'stairs') {
         // Uma nota ou escada não altera o documento por interagir
       } else {
         i.on = !i.on;
+        if (i.kind === 'drawer' && receitaSuportaAberto(o) && o.source.kind === 'recipe') {
+          o.source = { ...o.source, params: { ...o.source.params, aberto: i.on ? 1 : 0 } };
+        }
         if (i.kind === 'switch') for (const id of alvosDoInterruptor(m, o)) { const l = m.lights[id]; if (l) l.on = i.on; }
       }
       break;

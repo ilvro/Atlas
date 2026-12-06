@@ -288,13 +288,27 @@ function lanternaMarroquina(seed: number, pendurada: boolean): Parte[] {
   return partes;
 }
 
-/** Baú pintado: madeira em uma cor viva, a tampa em painéis com rosetas, as tachas e as cantoneiras de latão, e o fecho na frente (+y). */
-function bauPintado(seed: number): Parte[] {
+/** Baú pintado: madeira em uma cor viva, a tampa em painéis com rosetas, as tachas e as cantoneiras de latão, e o fecho na frente (+y). Aberto, a tampa tomba para trás (−y) revelando o interior escuro. */
+function bauPintado(seed: number, aberto = false): { pegada: [number, number]; partes: Parte[] } {
   const r = mulberry32(seed), partes: Parte[] = [], W = 1.0, H = 0.56, z = 0.55, base = ['#7a2018', '#1e4a3a', '#24386a', '#8a5a1a'][Math.floor(r() * 4)]!;
   const t: Tons = { nanquim: tom(base, -0.8), sombra: tom(base, -0.45), base, meio: tom(base, 0.1), luz: tom(base, 0.22), brilho: tom(base, 0.45) };
   const ocre = '#c8962e', flor = ['#d8c8a0', '#c83a2a', '#e0b040'][Math.floor(r() * 3)]!;
   sombraNoChao(partes, [-W / 2, -H / 2, W / 2, -H / 2, W / 2, H / 2, -W / 2, H / 2], 0.02, '#0d0a08', 0.45);
   bloco(partes, ID, W, H, t, z, 0.035);
+  if (aberto) {
+    const tf = 0.36, tz = z + 0.35;
+    partes.push(
+      poli([-W / 2, -H / 2, W / 2, -H / 2, W / 2 - 0.02, -H / 2 - tf, -W / 2 + 0.02, -H / 2 - tf], t.nanquim, tz, { contorno: 'leve', sombraLeve: true, detalhe: 1 }),
+      poli([-W / 2 + 0.04, -H / 2 - 0.02, W / 2 - 0.04, -H / 2 - 0.02, W / 2 - 0.06, -H / 2 - tf + 0.04, -W / 2 + 0.06, -H / 2 - tf + 0.04], '#23160e', tz + 0.004, { ...O, detalhe: 1 }),
+      tira([-W / 2 + 0.06, -H / 2 - tf + 0.05, W / 2 - 0.06, -H / 2 - tf + 0.05], 0.035, ocre, tz + 0.008, { ...O, alfa: 0.75, detalhe: 3 }),
+      // Interior escuro da caixa aberta
+      poli(retQ(ID, 0, 0, W - 0.14, H - 0.14), '#170d08', z + 0.042, { ...O, detalhe: 1 }),
+      poli(retQ(ID, 0, 0.02, W - 0.22, H - 0.22), '#281810', z + 0.044, { ...O, detalhe: 2 }),
+    );
+    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const cu = su * (W / 2 - 0.01), cv = sv * (H / 2 - 0.01); partes.push(poli([cu, cv, cu - su * 0.1, cv, cu - su * 0.1, cv - sv * 0.03, cu - su * 0.03, cv - sv * 0.03, cu - su * 0.03, cv - sv * 0.1, cu, cv - sv * 0.1], LATAO.base, z + 0.05, { contorno: 'leve', detalhe: 2 })); }
+    partes.push(ret(0, H / 2 - 0.02, 0.09, 0.07, LATAO.meio, z + 0.052, { contorno: 'leve', detalhe: 2 }));
+    return { pegada: [1.05, 1.0], partes };
+  }
   const n = r() < 0.5 ? 2 : 3, pw = (W - 0.12) / n;
   for (let k = 0; k < n; k++) {
     const u = -W / 2 + 0.06 + pw * (k + 0.5), w = pw - 0.04, h = H - 0.16;
@@ -306,7 +320,7 @@ function bauPintado(seed: number): Parte[] {
   for (let u = -W / 2 + 0.05; u <= W / 2 - 0.04; u += 0.075) for (const s of [-1, 1]) partes.push(elipse(u, s * (H / 2 - 0.018), 0.018, 0.018, LATAO.luz, z + 0.048, { contorno: 'leve', detalhe: 3 }));
   for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { const cu = su * (W / 2 - 0.01), cv = sv * (H / 2 - 0.01); partes.push(poli([cu, cv, cu - su * 0.1, cv, cu - su * 0.1, cv - sv * 0.03, cu - su * 0.03, cv - sv * 0.03, cu - su * 0.03, cv - sv * 0.1, cu, cv - sv * 0.1], LATAO.base, z + 0.05, { contorno: 'leve', detalhe: 2 })); }
   partes.push(ret(0, H / 2 - 0.02, 0.09, 0.07, LATAO.meio, z + 0.052, { contorno: 'leve', detalhe: 2 }), tira(arco(0, H / 2 + 0.01, 0.03, 0.025, 0, Math.PI, 8), 0.01, LATAO.luz, z + 0.054, { contorno: 'leve', detalhe: 3 }));
-  return partes;
+  return { pegada: [1.05, 0.6], partes };
 }
 
 /** Tear de chão (horizontal): as duas vigas presas às estacas, a urdidura esticada, o pano já tecido em kilim junto da viga da frente (+y), o liço sobre duas pedras, a vareta de cruz, o pente de bater e o novelo. */
@@ -656,7 +670,8 @@ export const RECEITAS_DO_DESERTO: Receita[] = [
     luz: p => luzMarroquina(Math.round(Number(p.pendurada ?? 1)) === 1),
     gerar: p => piso([1.0, 1.0], lanternaMarroquina(p.seed, Math.round(num(p, 'pendurada', 1, 0, 1)) === 1)) },
   { id: 'bau-pintado', nome: 'Baú pintado', categoria: 'armazenamento', tipo: 'piso', funcoes: ['tenda', 'quarto', 'deposito', 'sala'], ...DE, tags: ['bau', 'arca', 'pintado', 'madeira', 'latao', 'tachas', 'flores', 'arabe', 'deserto'], pegada: [1.05, 0.6], altura: 0.6,
-    gerar: p => piso([1.05, 0.6], bauPintado(p.seed)) },
+    campos: [{ id: 'aberto', rotulo: 'Aberto (0 não, 1 sim)', tipo: 'numero', padrao: 0, min: 0, max: 1, passo: 1 }],
+    gerar: p => { const b = bauPintado(p.seed, Math.round(num(p, 'aberto', 0, 0, 1)) === 1); return piso(b.pegada, b.partes); } },
   { id: 'tear-de-chao', nome: 'Tear de chão', categoria: 'decoracao', tipo: 'piso', funcoes: ['tenda', 'oficina', 'patio-com-fonte', 'jardim'], ...DE, tags: ['tear', 'tecer', 'kilim', 'urdidura', 'la', 'horizontal', 'nomade', 'deserto'], pegada: [1.5, 3.0], altura: 0.4,
     gerar: p => piso([1.5, 3.0], tearDeChao(p.seed)) },
 
