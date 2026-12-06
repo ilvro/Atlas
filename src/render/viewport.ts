@@ -120,6 +120,8 @@ export interface PonteViewport {
   /** Gera comandos de uma pincelada de espalhar (ou apagar espalhados), fornecido pela camada de aplicativo. */
   espalhar?(base: MapaAtlas, mundo: Ponto, opcoes: { conjunto: string; raio: number; apagar: boolean; semente: number; andar: string | null }): readonly Parameters<Gesto['aplicar']>[0][];
   /** Movimento/estado do ponteiro no editor para cursores colaborativos (S5). */
+  /** O documento já vem recortado num andar (projetor): usa como está. */
+  documentoRecortado?: boolean;
   aoMoverCursor?(info: { x: number; y: number; levelId: string | null; ferramenta: Ferramenta; pintando: boolean }): void;
   /** Lista de cursores remotos ativos na construção colaborativa (S5). */
   cursoresRemotos?(): readonly CursorRemoto[];
@@ -137,6 +139,8 @@ export interface Viewport {
   readonly tela: Tela;
   /** Quantos desenhos ainda estão sendo pintados no worker. */
   readonly pintando: number;
+  /** Desenhos que faltam no que a câmera mostra. */
+  readonly pintandoNaTela: number;
   ponteiro(): Ponto | null;
   centro(): Ponto;
   enquadrar(): void;
@@ -266,7 +270,8 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
   reguaTexto.visible = false;
   const completo = (): MapaAtlas => store.documento;
   const andarAtual = (): string | null => ponte.andarAtivo?.() ?? null;
-  const doc = (): MapaAtlas => mapaDoAndar(completo(), andarAtual());
+  // O que o projetor recebe já é o recorte de um andar: recortar de novo como térreo apagava tudo, e como o andar dele perdia o explorado.
+  const doc = (): MapaAtlas => (ponte.documentoRecortado ? completo() : mapaDoAndar(completo(), andarAtual()));
   const objetosNaGrade = (): boolean => ponte.objetosNaGrade?.() === true;
   const ctxAndar = () => ({ completo: completo(), andar: andarAtual(), construir: !somenteLeitura && !modoProjetor && !ponte.emSessao?.() });
   let ultimoAndar: string | null = andarAtual();
@@ -1602,6 +1607,7 @@ export async function criarViewport(host: HTMLElement, ponte: PonteViewport): Pr
     get camera() { return camera; },
     get tela() { return tela(); },
     get pintando() { return cena.pintando; },
+    get pintandoNaTela() { return cena.pintandoNaTela; },
     ponteiro: () => ponteiro,
     centro: () => telaParaMundo(camera, [app.screen.width / 2, app.screen.height / 2]),
     enquadrar: enquadrarMapa, focarEm, zoomPor,

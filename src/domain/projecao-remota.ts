@@ -1,7 +1,8 @@
 import { codificar, decodificar, type Faixa } from './celulas.ts';
 import { edificiosDe } from './edificios.ts';
 import { projetarParaJogadores } from './projecao.ts';
-import type { MapaAtlas, Parede, Ponto } from './mapa.ts';
+import type { MapaAtlas, Objeto, Parede, Ponto } from './mapa.ts';
+import { poligonoDoObjeto } from './visibilidade.ts';
 import { celulasVisiveis, comodosConhecidos, edificioTocadoPorPoligonos, poligonosDeVisao, RES_NEVOA, type FiltroDeVisao } from './nevoa.ts';
 import { podar } from './iniciativa.ts';
 
@@ -27,7 +28,7 @@ import { podar } from './iniciativa.ts';
  * - `walls`: cada trecho contínuo da parede dentro da área vira uma parede própria; sem trecho, some. O trecho maior mantém o id
  *   original e os outros levam `<id>_2`, `<id>_3`… (pulando ids já usados). `source.roomId` de cômodo que sumiu vira `null`.
  * - `openings`: vão para o trecho que as contém (`wallId` e `at` refeitos); as que não caem em nenhum trecho saem.
- * - `props`: só os que têm a posição dentro da área; `interaction.note`, `noteTitle`, `toPosition` e `toLevel` saem (texto e destino).
+ * - `props`: só os que têm a posição dentro da área (ou, se bloqueiam a visão, algum ponto do contorno: o centro deles nunca é visto); `interaction.note`, `noteTitle`, `toPosition` e `toLevel` saem (texto e destino).
  *   Um objeto de parede vai para o trecho que o contém (`wall.wallId` e `wall.at` refeitos) e sai se não cair em nenhum.
  * - `lights`: só as que têm a posição dentro da área.
  * - `regions`: todas saem (a projeção local já as deixa sem `payload` e `refs`; polígono fora da área não vai, e não há uso visual).
@@ -145,7 +146,7 @@ export function projetarParaRemoto(m: MapaAtlas, andar: string | null = null, fi
 
   // Objetos e luzes.
   for (const [id, o] of Object.entries(p.props)) {
-    if (!area.ponto(o.position[0], o.position[1])) { delete p.props[id]; continue; }
+    if (!area.ponto(o.position[0], o.position[1]) && !obstaculoAVista(o, area)) { delete p.props[id]; continue; }
     if (o.wall) {
       const novo = refazer(o.wall.wallId, o.wall.at);
       if (!novo) { delete p.props[id]; continue; }
@@ -177,6 +178,20 @@ export function projetarParaRemoto(m: MapaAtlas, andar: string | null = null, fi
   const existe = (id: string) => ['rooms', 'walls', 'openings', 'props', 'lights', 'presence', 'tokens'].some(c => (p as unknown as Record<string, Record<string, unknown>>)[c]![id]);
   p.session.revealed = p.session.revealed.filter(existe);
   return p;
+}
+
+/**
+ * Um obstáculo que bloqueia a visão (sarcófago, pilar, estátua) tapa a si mesmo: o centro dele nunca é visto. Quem vê a borda, vê o obstáculo:
+ * basta um ponto do contorno (a cada meio metro) na área conhecida.
+ */
+function obstaculoAVista(o: Objeto, area: Area): boolean {
+  if (o.elevation !== 'floor' || !o.blocks.sight) return false;
+  const pts = poligonoDoObjeto(o);
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i]!, b = pts[(i + 1) % pts.length]!, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5));
+    for (let k = 0; k < n; k++) if (area.ponto(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)) return true;
+  }
+  return false;
 }
 
 /** O nome neutro do cômodo ainda não revelado. */

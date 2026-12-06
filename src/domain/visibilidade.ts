@@ -28,6 +28,11 @@ export interface OclusorDeToken {
 export interface FiltroDeFonte {
   ownerId?: string | null;
   lightId?: string | null;
+  /**
+   * Para a visão: o objeto só bloqueia pelas faces de trás. Assim ele mesmo é visto (um sarcófago, um pilar) e a sombra começa depois dele;
+   * pelas da frente, a névoa cobria o próprio obstáculo e ninguém sabia o que estava ali.
+   */
+  faceDeTras?: boolean;
 }
 
 export interface OpcoesOclusoresDeObjetos {
@@ -336,7 +341,14 @@ export function segmentosParaFonte(
   for (const obj of oclusoresObj) {
     if (filtro.ownerId && obj.id === filtro.ownerId) continue;
     if (pontoNoPoligono(posLuz, obj.poligono) || pontoNaBorda(posLuz, obj.poligono)) continue;
-    for (const seg of obj.segmentos) saida.push(seg);
+    if (!filtro.faceDeTras) { for (const seg of obj.segmentos) saida.push(seg); continue; }
+    let cx = 0, cy = 0; for (const [x, y] of obj.poligono) { cx += x / obj.poligono.length; cy += y / obj.poligono.length; }
+    for (const seg of obj.segmentos) {
+      const mx = (seg.a[0] + seg.b[0]) / 2, my = (seg.a[1] + seg.b[1]) / 2;
+      let nx = seg.b[1] - seg.a[1], ny = seg.a[0] - seg.b[0];
+      if (nx * (mx - cx) + ny * (my - cy) < 0) { nx = -nx; ny = -ny; }      // normal para fora
+      if (nx * (mx - posLuz[0]) + ny * (my - posLuz[1]) > 0) saida.push(seg);
+    }
   }
   for (const tok of oclusoresTokens) {
     if (filtro.ownerId && tok.id === filtro.ownerId) continue;

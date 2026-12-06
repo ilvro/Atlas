@@ -233,7 +233,7 @@ function calcularPoligonos(
       entradaParedes.indice ??= new IndiceDeSegmentos(entradaParedes.segs);
       segsPerto = entradaParedes.indice.perto(p, rCone);
     } else {
-      const todos = segmentosParaFonte(p, entradaParedes.segs, objs, [], { ownerId: t.id });
+      const todos = segmentosParaFonte(p, entradaParedes.segs, objs, [], { ownerId: t.id, faceDeTras: true });
       segsPerto = new IndiceDeSegmentos(todos).perto(p, rCone);
     }
     const assinatura = assinaturaDe(segsPerto);

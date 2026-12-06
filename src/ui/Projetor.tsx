@@ -25,6 +25,10 @@ const doc = signal<MapaAtlas | null>(null);
 const botaoVisivel = signal(true);
 /** Cortina preta para transições de cena. */
 const cortina = signal<{ escurecer: boolean; ms: number }>({ escurecer: false, ms: 0 });
+/** Um mapa (ou andar) novo ainda está sendo pintado: o véu cobre até o que a câmera mostra ficar pronto, para ninguém ver a sala se montando. */
+const chegando = signal(false);
+/** O véu desiste depois disto: melhor um mapa incompleto que uma tela preta. */
+const VEU_MAXIMO_MS = 12_000;
 /** Letreiro de apresentação ou capítulo em exibição no projetor. */
 const letreiroDoProjetor = signal<DadosDoLetreiro | null>(null);
 /** Aviso breve no projetor remoto quando um pedido é recusado (R15). */
@@ -133,6 +137,7 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
     });
     void criarViewport(ref.current!, {
       store: (store = criarStore(criarMapa({ id: mapaId, nome: 'Aguardando…' }), { salvo: false })),
+      documentoRecortado: true, andarAtivo: () => (store ? andarDoDocumento(store.documento) : null),
       somenteLeitura: true, selecao: () => [], definirSelecao() {}, ferramenta: () => 'selecionar', definirFerramenta() {}, pincel: () => ({}) as never, definirPincel() {},
       adicionar() {}, aoColocar() {}, aviso() {}, aoMenuContexto() {}, acabamento: () => true, vista: () => 'jogador',
       lerRetrato: lerRetratoLocal,
@@ -217,6 +222,18 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
       ola();
     });
 
+    // O véu de chegada: sobe no primeiro `estado` de um mapa ou andar e sai quando nada do que está na tela falta pintar.
+    let relogioDoVeu: ReturnType<typeof setInterval> | undefined;
+    const subirVeu = () => {
+      chegando.value = true; clearInterval(relogioDoVeu);
+      const desde = performance.now(); let calmos = 0;
+      relogioDoVeu = setInterval(() => {
+        const passou = performance.now() - desde;
+        calmos = vp && passou > 300 && vp.pintandoNaTela === 0 ? calmos + 1 : 0;
+        if (calmos >= 3 || passou > VEU_MAXIMO_MS) { clearInterval(relogioDoVeu); chegando.value = false; }
+      }, 80);
+    };
+
     let ultimoSeqMestre = -1;
     const tratarMensagem = (msg: MensagemDoMestre & { _seq?: number }) => {
       if (morto) return;
@@ -235,6 +252,7 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
             caixa = caixaDoMestre = null;
           }
         }
+        if (docAntesId !== msg.doc.id || andarDoDocumento(doc.value!) !== andarDoDocumento(msg.doc)) subirVeu();
         doc.value = msg.doc;
         // Mesmo mapa: já foi validado na primeira carga; `compartilhar` continua, para `diferencas()` ver só o que mudou.
         store!.projetar(msg.doc, { emGesto: msg.emGesto, pularValidacao: docAntesId === msg.doc.id });
@@ -403,7 +421,7 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
     const mexeu = () => { botaoVisivel.value = true; clearTimeout(sumir); sumir = setTimeout(() => { botaoVisivel.value = false; }, 3000); };
     window.addEventListener('pointermove', mexeu); mexeu();
     return () => {
-      morto = true; clearInterval(insistir); clearTimeout(sumir); clearTimeout(relogioAvisoRemoto); avisoRemoto.value = null; aoSair();
+      morto = true; clearInterval(relogioDoVeu); chegando.value = false; clearInterval(insistir); clearTimeout(sumir); clearTimeout(relogioAvisoRemoto); avisoRemoto.value = null; aoSair();
       for (const c of canais) c.close();
       sairPing?.();
       barramento?.fechar();
@@ -434,6 +452,7 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
       {documentoDoProjetor.value && <div class="projetor-inspecao" data-testid="projetor-inspecao"><h2>{documentoDoProjetor.value.nome}</h2><VisorDeDocumento normal={documentoDoProjetor.value.normal} uv={documentoDoProjetor.value.uv} estado={estadoDaInspecao} testid="projetor-visor" /></div>}
       {m ? !remoto && <h1 class="projetor-titulo faixa" data-testid="projetor-titulo">{m.name}</h1> : <p class="projetor-espera" data-testid="projetor-espera">Aguardando o mestre…</p>}
       {m?.session.initiative && <div class="projetor-iniciativa"><FaixaDeIniciativa ini={m.session.initiative} pecas={pecas} lerRetrato={lerRetrato} /></div>}
+      <div class={`projetor-veu${chegando.value ? '' : ' aberto'}`} data-testid="projetor-veu" aria-hidden="true"><i /></div>
       <div
         class="projetor-cortina"
         data-testid="projetor-cortina"
