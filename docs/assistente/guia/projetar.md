@@ -9,6 +9,7 @@ Um mapa bom não sai da ordem das chamadas: sai de decisões de projeto. Faça o
 - O que acontece aqui? Exploração, investigação, perseguição, combate, um encontro social. Onde fica a cena principal?
 - Tom e época: terror rural, gótico, moderno, nave.
 - **Escala.** O Atlas faz mapas táticos (célula de 1,5 m, peças de jogador em escala). Um mapa legível vai de ~20 × 15 m (uma casa) a ~150 × 120 m (uma vila pequena). Lugar maior vira vários mapas: o exterior e os interiores importantes.
+- **A sala não pode parecer um cubículo.** O olho mede o espaço pelo piso e pelos móveis, não pelos metros. Uma sala de 14 × 12 m com lajes de 1,4 m e pilares ampliados parece um quartinho; a mesma sala com lajes de 0,7 m parece um salão. Regras: piso com peça de até 0,7 m (o campo `peca` de `atlas_catalogo { parte: "materiais" }`; acima disso só em salão nobre, pátio ou obra); itens em `escala` de 0,8 a 1,3, pois já vêm em tamanho real; para encher um salão, **mais itens, não itens maiores**. Um grupo de 4 ou 5 peças (1,3 m cada) tem de caber folgado no meio da sala.
 - Uma imagem em perspectiva de uma vila inteira é um mapa regional, não tático: traduza-a (veja `referencias`).
 
 ## 2. Programa

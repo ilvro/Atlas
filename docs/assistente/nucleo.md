@@ -41,7 +41,7 @@ Só as de uso comum vêm carregadas. As outras estão no índice de `plataforma_
 - Depois de cada bloco, `atlas_ver_mapa` e compare com a intenção. Sem olhar a imagem, o mapa sai errado. Antes de entregar, faça a conferência de `projetar` (portes variados, formas, identidade, nada em grade, massas pela borda) e, com referência, confira os traços marcantes um por um.
 - Nunca encerre o ambiente no preset cru (`neutro` sem `glow`/`edges`) em mapas exteriores ou atmosféricos, e nunca entregue bordas ou quadrantes externos vazios.
 - Antes de entregar, `atlas_revisar` e corrija os erros e avisos.
-- Escala real: árvores de 3 a 8 m, rochedos de 2 a 5 m. Peças de cais e deque com `rotacao` explícita.
+- Escala real: a peça de jogador tem 1,3 m e é a régua. Piso com peça de até 0,7 m (`peca` no catálogo de materiais), móveis e enfeites em `escala` 0,8 a 1,3. Árvores de 3 a 8 m, rochedos de 2 a 5 m. Peças de cais e deque com `rotacao` explícita.
 - Presença (sangue, musgo) fina e pouca; luz com propósito; interiores de trabalho cheios.
 - Divida chamadas grandes (100 itens, 200 objetos por chamada) e olhe entre elas.
 - Erros são informação: leia, corrija e tente de novo, nunca repita às cegas. Se não souber corrigir, pare e conte.

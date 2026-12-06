@@ -28,6 +28,8 @@ export const LIMIAR_AREA_INTERIOR_VAZIO = 9;
 export const M2_POR_OBJETO_INTERIOR = 8;
 export const LIMIAR_ESCALA_ARVORE = 2.5;
 export const LIMIAR_ESCALA_ROCHEDO = 1.5;
+/** Móvel ou enfeite acima desta escala faz a sala parecer menor do que é. */
+export const LIMIAR_OBJETO_AMPLIADO = 1.6;
 
 export const MIN_EDIFICIOS_CASAS_IGUAIS = 5;
 export const LIMIAR_CV_AREA_CASAS = 0.3;
@@ -346,6 +348,15 @@ function regraEscalaSuspeita(m: MapaAtlas): Achado[] {
         gravidade: 'dica',
         mensagem: `O rochedo “${id}” (${o.id}) tem apenas ${r1(lado)} m (menor que ${LIMIAR_ESCALA_ROCHEDO} m).`,
         sugestao: 'Aumente a escala do rochedo para ao menos 1,5 m ou use pedra.pequena / seixos.',
+        ids: [o.id],
+        caixa: tuplaCaixa(caixaDoObjeto(o)),
+      });
+    } else if (o.scale > LIMIAR_OBJETO_AMPLIADO && item.categoria !== 'exterior' && !item.tags.some(t => TAGS_VEGETACAO.has(t)) && !item.tags.includes('estatua')) {
+      achados.push({
+        regra: 'escala-suspeita',
+        gravidade: 'dica',
+        mensagem: `“${id}” (${o.id}) está ampliado ${r1(o.scale)}× (${r1(lado)} m): ao lado dele as peças de jogador (1,3 m) e a sala parecem menores.`,
+        sugestao: 'Os itens já vêm em tamanho real: use escala até 1,3 e preencha a sala com mais itens em vez de itens maiores.',
         ids: [o.id],
         caixa: tuplaCaixa(caixaDoObjeto(o)),
       });

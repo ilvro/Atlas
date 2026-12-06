@@ -11,7 +11,7 @@ import { descreverPasso } from '../domain/momentos.ts';
 import { ESTADOS_DE_TELHADO, ESTILOS_DE_TELHADO, FUNCOES_AO_AR_LIVRE, GENEROS, PACOTES_DE_PRESENCA, PINCEIS_DE_PRESENCA, PRESETS_DE_ACABAMENTO, PRESETS_DE_CLIMA, PRESETS_DE_LUZ, TIPOS_DE_COMODO } from '../domain/presets.ts';
 import { formaDe, retangulosDe } from '../domain/telhado-geometria.ts';
 import { COLECAO } from '../procedural/colecao.ts';
-import { MATERIAIS, materiaisDo } from '../procedural/materiais.ts';
+import { MATERIAIS, materiaisDo, pecaDoPiso } from '../procedural/materiais.ts';
 import { listaDeReceitas } from '../procedural/receitas/index.ts';
 import { TODOS_OS_CONJUNTOS, receitasDoItem } from '../authoring/espalhar.ts';
 import { ACERVO } from '../procedural/acervo.ts';
@@ -350,7 +350,7 @@ export function catalogo(parte?: string, busca?: string): unknown {
     }));
     case 'materiais': {
       const usos = ['piso', 'papel', 'objeto', 'terreno', 'macico', 'agua', 'telhado'] as const;
-      return Object.fromEntries(usos.map(u => [u, materiaisDo(u).filter(x => bate([x.id, x.nome, u])).map(x => ({ id: x.id, nome: x.nome }))]));
+      return Object.fromEntries(usos.map(u => [u, materiaisDo(u).filter(x => bate([x.id, x.nome, u])).map(x => { const peca = pecaDoPiso(x); return { id: x.id, nome: x.nome, ...(peca ? { peca } : {}) }; })]));
     }
     case 'telhado': return {
       estilos: ESTILOS_DE_TELHADO.map(e => ({ id: e.id, nome: e.nome, cobertura: e.roof.material, forma: e.roof.shape ?? 'quatro-aguas', ingreme: !!e.roof.steep, detalhes: e.roof.details ?? [], ...(e.roof.wear ? { desgaste: e.roof.wear } : {}) })),
