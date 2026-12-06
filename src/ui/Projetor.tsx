@@ -5,9 +5,10 @@ import { iniciarTema } from '../app/tema.ts';
 import { criarBarramento, type CanalLike } from '#mesa';
 import { ajustarAoAspecto, canaisDoProjetor, nomeDoCanalEventosDaSala, projetorPodeDizer, type MensagemDoMestre, type MensagemDoProjetor } from '../app/projetor.ts';
 import { andarDe, andarDoDocumento } from '../domain/andares.ts';
-import type { Recursos } from '../domain/fichas.ts';
+import { luzesDisponiveisParaPeca, refDaFicha, type Recursos } from '../domain/fichas.ts';
+import { rotuloDaLuz } from '../app/luz-da-peca.ts';
 import { criarMapa, type MapaAtlas } from '../domain/mapa.ts';
-import { tokensDeVisaoAtivos, type FiltroDeVisao } from '../domain/nevoa.ts';
+import { direcaoDeVisaoDaPeca, tokensDeVisaoAtivos, type FiltroDeVisao } from '../domain/nevoa.ts';
 import { pecasDoJogador } from '../domain/projecao-remota.ts';
 import { flutuarRolagem, ponto } from '../fx/fx.ts';
 import { silenciarNestaJanela } from '../fx/som.ts';
@@ -45,6 +46,12 @@ const seguindo = signal(true);
 const controleRemoto = signal<'livres' | 'mestre'>('livres');
 /** Filtro de visão recebido do mestre (todos, foco em um personagem ou individual/grupos). */
 const filtroVisaoProjetor = signal<FiltroDeVisao>({ tipo: 'todos' });
+/** Ids das fichas controladas pelo jogador no projetor remoto (vindas da casca da Mesa). */
+const fichasJogadorSinal = signal<string[]>([]);
+/** Itens de luz no inventário de cada ficha (vindos de `ficha.recursos` no canal da sala). */
+const luzesPorFicha = signal<Record<string, string[]>>({});
+/** Função para pedir alteração/mira da luz da peça própria ao mestre no projetor remoto. */
+let pedirLuzRemota: (dados: { peca: string; acao: 'alternar' | 'definir' | 'mirar'; preset?: string | null; direcao?: number }) => void = () => {};
 let caixaDoMestre: Parameters<Viewport['enquadrarCaixa']>[0] | null = null, vpAtual: Viewport | null = null;
 /** "Seguir o mestre" do projetor remoto (definido pelo efeito do componente). */
 let seguirMestreRemoto: () => void = () => {};
@@ -135,6 +142,23 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
         em: Date.now(),
       });
     });
+    const sairRecursos = barramento?.ouvir('ficha.recursos', evento => {
+      const d = evento.dados as { ficha?: { app?: unknown; tipo?: unknown; id?: unknown }; luzes?: unknown } | null;
+      if (!d?.ficha || d.ficha.app !== 'ficha' || d.ficha.tipo !== 'ficha' || typeof d.ficha.id !== 'string') return;
+      if (!Array.isArray(d.luzes)) return;
+      const lista = d.luzes.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+      luzesPorFicha.value = { ...luzesPorFicha.peek(), [d.ficha.id]: lista };
+    });
+    pedirLuzRemota = dados => {
+      if (!remoto || !barramento || controleRemoto.peek() === 'mestre') return;
+      const atual = store?.documento ?? doc.value;
+      if (!atual) return;
+      void barramento.pedir('atlas.luz-peca', { mapa: atual.id, ...dados }, { prazoMs: 5000 }).then(r => {
+        if (!r.ok && dados.acao !== 'mirar') {
+          mostrarAvisoRemoto(r.motivo === 'recusado' && r.detalhe ? r.detalhe : 'Não deu para alterar a luz.');
+        }
+      });
+    };
     void criarViewport(ref.current!, {
       store: (store = criarStore(criarMapa({ id: mapaId, nome: 'Aguardando…' }), { salvo: false })),
       documentoRecortado: true, andarAtivo: () => (store ? andarDoDocumento(store.documento) : null),
@@ -356,14 +380,47 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
     const aoMensagem = (ev: MessageEvent) => {
       if (!remoto || ev.origin !== location.origin) return;
       if (window.parent !== window && ev.source !== window.parent) return;
-      const d = ev.data as { tipo?: unknown; fichas?: unknown } | null;
+      const d = ev.data as { tipo?: unknown; fichas?: unknown; luzesPorFicha?: unknown } | null;
       if (!d || typeof d !== 'object' || d.tipo !== 'jogador' || !Array.isArray(d.fichas)) return;
       fichasDoJogador = d.fichas.filter((x): x is string => typeof x === 'string');
+      fichasJogadorSinal.value = fichasDoJogador;
+      if (d.luzesPorFicha && typeof d.luzesPorFicha === 'object' && !Array.isArray(d.luzesPorFicha)) {
+        const proximo = { ...luzesPorFicha.peek() };
+        for (const [id, lista] of Object.entries(d.luzesPorFicha as Record<string, unknown>)) {
+          if (Array.isArray(lista)) {
+            proximo[id] = lista.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
+          }
+        }
+        luzesPorFicha.value = proximo;
+      }
       vp?.redesenharPecas();
       vp?.atualizarSobreposicoes();
     };
+    const aoTeclaRemota = (e: KeyboardEvent) => {
+      if (!remoto || controleRemoto.peek() === 'mestre') return;
+      const alvo = e.target as HTMLElement | null;
+      if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.tagName === 'SELECT' || alvo.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const atual = store?.documento ?? doc.value;
+      if (!atual || fichasDoJogador.length === 0) return;
+      const ids = pecasDoJogador(atual, fichasDoJogador);
+      const minha = [...ids].map(id => atual.tokens[id]).find(Boolean);
+      if (!minha) return;
+      const k = e.key.toLowerCase();
+      if (k === 'l') {
+        e.preventDefault();
+        pedirLuzRemota({ peca: minha.id, acao: 'alternar' });
+      } else if (k === 'q' || k === 'e') {
+        const luz = minha.lightId ? atual.lights[minha.lightId] : undefined;
+        if (!luz?.on || !luz.cone) return;
+        e.preventDefault();
+        const delta = (k === 'q' ? -45 : 45) * (Math.PI / 180);
+        pedirLuzRemota({ peca: minha.id, acao: 'mirar', direcao: direcaoDeVisaoDaPeca(atual, minha) + delta });
+      }
+    };
     if (remoto) {
       window.addEventListener('message', aoMensagem);
+      window.addEventListener('keydown', aoTeclaRemota);
       if (window.parent !== window) {
         try { window.parent.postMessage({ tipo: 'projetor.pronto' }, location.origin); } catch { /* ignora */ }
       }
@@ -424,8 +481,15 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
       morto = true; clearInterval(relogioDoVeu); chegando.value = false; clearInterval(insistir); clearTimeout(sumir); clearTimeout(relogioAvisoRemoto); avisoRemoto.value = null; aoSair();
       for (const c of canais) c.close();
       sairPing?.();
+      sairRecursos?.();
       barramento?.fechar();
-      if (remoto) window.removeEventListener('message', aoMensagem);
+      if (remoto) {
+        window.removeEventListener('message', aoMensagem);
+        window.removeEventListener('keydown', aoTeclaRemota);
+      }
+      pedirLuzRemota = () => {};
+      fichasJogadorSinal.value = [];
+      luzesPorFicha.value = {};
       sairTema(); vp?.destruir(); store?.dispor();
       window.removeEventListener('resize', aoRedimensionar); window.removeEventListener('pagehide', aoSair); window.removeEventListener('pointermove', mexeu);
       window.removeEventListener('wheel', aoRolarJanela, { capture: true });
@@ -445,6 +509,22 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
   const lerRetrato = useMemo(() => (id: string) => lerRetratoLocal(id), [versaoRetratos.value]);
   const m = doc.value;
   const pecas = m?.tokens ?? {};
+  const minhaPecaRemota = remoto && m && controleRemoto.value !== 'mestre' && fichasJogadorSinal.value.length > 0
+    ? [...pecasDoJogador(m, fichasJogadorSinal.value)].map(id => m.tokens[id]).find(Boolean) ?? null
+    : null;
+  const refMinha = minhaPecaRemota ? refDaFicha(minhaPecaRemota.refs) : null;
+  const luzesDaMinhaFicha = refMinha ? luzesPorFicha.value[refMinha.id] : undefined;
+  const infoLuzRemota = minhaPecaRemota && m
+    ? luzesDisponiveisParaPeca(
+        m,
+        minhaPecaRemota,
+        luzesDaMinhaFicha !== undefined
+          ? { pv: 0, pvMax: 0, pd: 0, pdMax: 0, luzes: luzesDaMinhaFicha }
+          : { pv: 0, pvMax: 0, pd: 0, pdMax: 0, luzes: [] },
+      )
+    : null;
+  const mostrarControleLuzRemota = Boolean(minhaPecaRemota && infoLuzRemota && (infoLuzRemota.presets.length > 0 || infoLuzRemota.ativa));
+  const presetLuzRemota = infoLuzRemota?.presetAtivo ?? infoLuzRemota?.presets[0] ?? null;
   return (
     <main class={`projetor${m?.style.renderer === 'pixel' ? ' projetor-pixel' : ''}`} data-testid="projetor">
       <div class="projetor-mapa" ref={ref} />
@@ -468,6 +548,34 @@ export function Projetor({ mapaId, salaId }: { mapaId: string; salaId?: string }
           lerRetrato={lerRetrato}
           aoTerminar={() => { letreiroDoProjetor.value = null; }}
         />
+      )}
+      {mostrarControleLuzRemota && minhaPecaRemota && infoLuzRemota && (
+        <div class="projetor-luz-remota" data-testid="projetor-luz-remota">
+          <button
+            type="button"
+            class={`projetor-luz-btn${infoLuzRemota.ativa ? ' ativa' : ''}`}
+            aria-pressed={infoLuzRemota.ativa}
+            data-testid="projetor-luz-alternar"
+            title={infoLuzRemota.ativa ? `Apagar ${rotuloDaLuz(presetLuzRemota)} (L) · Q/E giram o facho` : `Acender ${rotuloDaLuz(presetLuzRemota)} (L)`}
+            onClick={() => pedirLuzRemota({ peca: minhaPecaRemota.id, acao: 'alternar' })}
+          >
+            🔦 {rotuloDaLuz(presetLuzRemota)}
+          </button>
+          {infoLuzRemota.presets.length > 1 && presetLuzRemota && (
+            <select
+              class="projetor-luz-select"
+              aria-label="Escolher fonte de luz do inventário"
+              data-testid="projetor-luz-preset"
+              value={presetLuzRemota}
+              onChange={e => {
+                const valor = (e.target as HTMLSelectElement).value;
+                pedirLuzRemota({ peca: minhaPecaRemota.id, acao: 'definir', preset: valor });
+              }}
+            >
+              {infoLuzRemota.presets.map(id => <option key={id} value={id}>{rotuloDaLuz(id)}</option>)}
+            </select>
+          )}
+        </div>
       )}
       {!seguindo.value && !(remoto && controleRemoto.value === 'mestre') && <button type="button" class={`projetor-seguir${remoto ? ' remoto' : ` ${botaoVisivel.value ? '' : 'oculto'}`}`} data-testid="projetor-seguir"
         onClick={() => { if (remoto) { seguirMestreRemoto(); return; } seguindo.value = true; zoomLocal = 1; if (caixaDoMestre) vpAtual?.enquadrarCaixa(caixaDoMestre, true); }}>Seguir o mestre</button>}

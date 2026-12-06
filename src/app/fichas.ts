@@ -44,7 +44,7 @@ export function iniciarFichas(b: Pick<Barramento, 'ouvir'>): () => void {
         pvMax: d.pvMax,
         pd: d.pd,
         pdMax: d.pdMax,
-        ...(luzes && luzes.length > 0 ? { luzes } : {}),
+        ...(luzes !== undefined ? { luzes } : {}),
       },
     };
   });

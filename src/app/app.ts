@@ -1,7 +1,7 @@
 import { iniciarPistas } from './pistas.ts';
 import { abrirInspecao, fecharInspecao, inspecao, mostrandoAosJogadores } from './inspecao.ts';
 import { VISTA_INICIAL, type Vista } from '../domain/inspecao.ts';
-import { aoRolar, iniciarFichas, pecaDaFicha, recursosDasFichas, adicionarPersonagem } from './fichas.ts';
+import { aoRolar, iniciarFichas, pecaDaFicha, recursosDaPeca, recursosDasFichas, adicionarPersonagem } from './fichas.ts';
 import { flutuarRolagem, ponto as pontoDaTela } from '../fx/fx.ts';
 import { batch, effect, signal } from '@preact/signals';
 import { criarRef, mesmaRef, type Ref } from '#mesa';
@@ -28,6 +28,7 @@ import { comandoDaEtapaDeAgua, etapasDaAgua } from '../domain/agua.ts';
 import { gatilhoJaDisparou, iniciarRegioes, marcarGatilhoDisparado, nomeDaRegiao } from './regioes.ts';
 import { CHAVE_CONTROLE_JOGADORES, controleJogadores, definirControleJogadores, modo, movimentoLivre, vistaDeJogador } from './modo.ts';
 import { atenderMoverPeca, type DadosMoverPeca } from './mover-peca-remota.ts';
+import { atenderLuzPecaRemota, type DadosLuzPeca } from './luz-da-peca.ts';
 import type { Store } from '../state/store.ts';
 import { avisarMovimentoDeJogador, definirAvisarMovimentoDeJogador } from './preferencias.ts';
 import { iniciarSugestoes } from './sugestoes.ts';
@@ -207,6 +208,21 @@ export async function iniciar(): Promise<void> {
       },
       d,
       evento.autor,
+      );
+    });
+    s.barramento?.atender('atlas.luz-peca', (dados, evento) => {
+      const d = dados as DadosLuzPeca;
+      const alvo = obterStorePorMapaId(d?.mapa);
+      if (!alvo && !projetorRemotoConectado.peek()) return undefined;
+      if (!alvo) return { ok: false, motivo: 'Outro mapa está aberto.' };
+      return atenderLuzPecaRemota(
+        {
+          store: () => alvo,
+          recursosDaPeca,
+          controleJogadores: () => controleJogadores.value,
+        },
+        d,
+        evento.autor,
       );
     });
     s.barramento?.ouvir('mesa.controle-jogadores', evento => {

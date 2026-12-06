@@ -1905,6 +1905,10 @@ body.projetor { overflow: hidden; background: #000; }
 .projetor-seguir.remoto { right: 16px; top: auto; bottom: 16px; background: rgba(12, 12, 18, 0.56); backdrop-filter: blur(8px); color: var(--texto, #fff); height: 34px; padding: 0 14px; font-size: 12px; opacity: 0.55; transition: opacity 0.2s, background 0.2s, border-color 0.2s; }
 .projetor-seguir.remoto:hover, .projetor-seguir.remoto:focus-visible { opacity: 1; background: var(--painel, rgba(12, 12, 18, 0.88)); border-color: var(--acento); }
 .projetor-seguir.oculto { opacity: 0; pointer-events: none; }
+.projetor-luz-remota { position: absolute; left: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 6px; }
+.projetor-luz-btn, .projetor-luz-select { height: 34px; padding: 0 12px; border-radius: 17px; background: rgba(12, 12, 18, 0.68); backdrop-filter: blur(8px); border: 1px solid var(--linha); color: var(--texto, #fff); font: 700 12px var(--corpo); transition: opacity 0.2s, background 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.projetor-luz-btn:hover, .projetor-luz-btn:focus-visible, .projetor-luz-select:hover, .projetor-luz-select:focus-visible { background: var(--painel, rgba(12, 12, 18, 0.92)); border-color: var(--acento); }
+.projetor-luz-btn.ativa { background: rgba(212, 162, 76, 0.22); border-color: rgba(240, 198, 116, 0.78); color: #fff6dc; box-shadow: 0 0 14px rgba(240, 198, 116, 0.28); }
 .projetor-aviso-remoto { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(180, 35, 35, 0.92); color: #fff; font: 600 13px var(--corpo); pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); z-index: 20; }
 
 /* Estilo Pixel na janela do projetor: moldura de bordas duras e título em fonte pixel, em tamanho inteiro e sem suavização. */

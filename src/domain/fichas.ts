@@ -6,7 +6,7 @@ export interface Recursos { pv: number; pvMax: number; pd: number; pdMax: number
 
 const PRESETS_LUZ_PADRAO: readonly string[] = ['lanterna', 'lamparina', 'tocha', 'vela'];
 
-/** Fontes de luz disponíveis para uma peça na sessão (da ficha vinculada ou padrão) e estado atual da luz portada. */
+/** Fontes de luz disponíveis para uma peça na sessão (estritamente do inventário da ficha quando informada, ou padrão sem ficha) e estado atual da luz portada. */
 export function luzesDisponiveisParaPeca(
   m: Pick<MapaAtlas, 'lights'>,
   t: Pick<Peca, 'lightId' | 'refs'>,
@@ -15,9 +15,10 @@ export function luzesDisponiveisParaPeca(
   const luz = t.lightId ? m.lights[t.lightId] : undefined;
   const ativa = Boolean(luz?.on);
   const presetAtivo = luz?.preset ?? null;
-  const base = recursos?.luzes && recursos.luzes.length > 0 ? [...recursos.luzes] : [...PRESETS_LUZ_PADRAO];
+  const temListaDaFicha = recursos?.luzes !== undefined;
+  const base = temListaDaFicha ? [...recursos.luzes!] : [...PRESETS_LUZ_PADRAO];
   const presets: string[] = [];
-  if (presetAtivo) presets.push(presetAtivo);
+  if (presetAtivo && (ativa || !temListaDaFicha || base.includes(presetAtivo))) presets.push(presetAtivo);
   for (const id of base) {
     if (!presets.includes(id)) presets.push(id);
   }

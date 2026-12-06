@@ -1,5 +1,7 @@
+import type { Autor, Resposta } from '#mesa';
 import { novaLuz } from '../domain/fabrica.ts';
 import { luzesDisponiveisParaPeca, type Recursos } from '../domain/fichas.ts';
+import type { Peca } from '../domain/mapa.ts';
 import { direcaoDeVisaoDaPeca } from '../domain/nevoa.ts';
 import { camposDoPreset, PRESETS_DE_LUZ, presetDeLuz, type PresetDeLuz } from '../domain/presets.ts';
 import type { Store } from '../state/store.ts';
@@ -36,6 +38,11 @@ export function alternarLuzDaPeca(
 
   const luzAtual = t.lightId ? m.lights[t.lightId] : undefined;
   const presetPedido = typeof opcoes?.preset === 'string' && opcoes.preset.length > 0 ? opcoes.preset : null;
+  const listaDaFicha = opcoes?.recursos?.luzes;
+
+  if (presetPedido && listaDaFicha !== undefined && !listaDaFicha.includes(presetPedido)) {
+    return null;
+  }
 
   if (presetPedido && presetPedido !== luzAtual?.preset) {
     const presetObj = resolverPreset(presetPedido);
@@ -57,16 +64,29 @@ export function alternarLuzDaPeca(
   }
 
   if (luzAtual) {
-    const novoEstado = !luzAtual.on;
+    if (luzAtual.on) {
+      store.executar(
+        { tipo: 'item.atualizar', colecao: 'lights', id: luzAtual.id, patch: { on: false } },
+        { rotulo: 'Apagar luz da peça' },
+      );
+      return { ligada: false, preset: luzAtual.preset };
+    }
+    if (listaDaFicha !== undefined && (!luzAtual.preset || !listaDaFicha.includes(luzAtual.preset))) {
+      const substituto = listaDaFicha[0];
+      if (!substituto) return null;
+      return alternarLuzDaPeca(store, pecaId, { preset: substituto, recursos: opcoes?.recursos });
+    }
     store.executar(
-      { tipo: 'item.atualizar', colecao: 'lights', id: luzAtual.id, patch: { on: novoEstado } },
-      { rotulo: novoEstado ? 'Acender luz da peça' : 'Apagar luz da peça' },
+      { tipo: 'item.atualizar', colecao: 'lights', id: luzAtual.id, patch: { on: true } },
+      { rotulo: 'Acender luz da peça' },
     );
-    return { ligada: novoEstado, preset: luzAtual.preset };
+    return { ligada: true, preset: luzAtual.preset };
   }
 
   const info = luzesDisponiveisParaPeca(m, t, opcoes?.recursos ?? null);
-  const presetObj = resolverPreset(presetPedido ?? info.presets[0] ?? 'lanterna');
+  const escolhido = presetPedido ?? info.presets[0] ?? null;
+  if (!escolhido) return null;
+  const presetObj = resolverPreset(escolhido);
   const direcao = direcaoDeVisaoDaPeca(m, t);
   store.transacao('Acender luz da peça', g => {
     const nova = novaLuz([t.position[0], t.position[1]], {
@@ -135,4 +155,74 @@ export function restaurarPadraoLuzDaPeca(store: Store, pecaId: string): boolean 
     { rotulo: 'Restaurar luz da peça' },
   );
   return true;
+}
+
+export interface DadosLuzPeca {
+  mapa: string;
+  peca: string;
+  acao: 'alternar' | 'definir' | 'mirar';
+  preset?: string | null;
+  direcao?: number;
+}
+
+export interface ContextoLuzPeca {
+  store: () => Store | null;
+  recursosDaPeca: (p: Pick<Peca, 'refs'> & { hp?: { pv: number; pvMax: number } | null }) => Recursos | null;
+  controleJogadores?: () => 'livres' | 'mestre';
+}
+
+/**
+ * Atende `atlas.luz-peca` vindo da sala online:
+ * - valida controle, mapa aberto, autor e posse da peça;
+ * - respeita os itens de luz presentes no inventário da ficha (`recursos.luzes`).
+ */
+export function atenderLuzPecaRemota(
+  ctx: ContextoLuzPeca,
+  dados: DadosLuzPeca,
+  autor: Autor | undefined,
+): Resposta {
+  if (ctx.controleJogadores?.() === 'mestre') return { ok: false, motivo: 'O mestre está no controle.' };
+  const store = ctx.store();
+  if (!store) return { ok: false, motivo: 'Nenhum mapa aberto.' };
+  const doc = store.documento;
+  if (doc.id !== dados.mapa) return { ok: false, motivo: 'Outro mapa está aberto.' };
+  if (!autor) return { ok: false, motivo: 'Autor ausente.' };
+
+  const peca = doc.tokens[dados.peca];
+  if (!peca || !peca.player) return { ok: false, motivo: 'Essa peça não pode ter a luz alterada pelo jogador.' };
+
+  const pertence = peca.refs.some(
+    r => r.app === 'ficha' && r.tipo === 'ficha' && autor.fichas.includes(r.id),
+  );
+  if (!pertence) return { ok: false, motivo: 'Essa peça não pertence a você.' };
+
+  if (dados.acao === 'mirar') {
+    if (typeof dados.direcao !== 'number' || !Number.isFinite(dados.direcao)) {
+      return { ok: false, motivo: 'Direção inválida.' };
+    }
+    return mirarLuzDaPeca(store, peca.id, dados.direcao)
+      ? { ok: true }
+      : { ok: false, motivo: 'Não deu para mirar a luz.' };
+  }
+
+  const recursos = ctx.recursosDaPeca(peca);
+  if (dados.acao === 'definir' && (dados.preset === null || dados.preset === '')) {
+    const luz = peca.lightId ? doc.lights[peca.lightId] : undefined;
+    if (luz?.on) {
+      store.executar(
+        { tipo: 'item.atualizar', colecao: 'lights', id: luz.id, patch: { on: false } },
+        { rotulo: 'Apagar luz da peça' },
+      );
+    }
+    return { ok: true };
+  }
+
+  const resultado = alternarLuzDaPeca(store, peca.id, {
+    ...(dados.preset ? { preset: dados.preset } : {}),
+    recursos,
+  });
+  if (!resultado) {
+    return { ok: false, motivo: 'Você não possui essa fonte de luz no inventário.' };
+  }
+  return { ok: true };
 }

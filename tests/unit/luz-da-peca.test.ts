@@ -5,7 +5,7 @@ import { luzesDisponiveisParaPeca, type Recursos } from '../../src/domain/fichas
 import { criarMapa } from '../../src/domain/mapa.ts';
 import { camposDoPreset, presetDeLuz } from '../../src/domain/presets.ts';
 import { criarStore } from '../../src/state/store.ts';
-import { alternarLuzDaPeca, atualizarLuzDaPeca, mirarLuzDaPeca, restaurarPadraoLuzDaPeca, rotuloDaLuz } from '../../src/app/luz-da-peca.ts';
+import { alternarLuzDaPeca, atenderLuzPecaRemota, atualizarLuzDaPeca, mirarLuzDaPeca, restaurarPadraoLuzDaPeca, rotuloDaLuz } from '../../src/app/luz-da-peca.ts';
 
 function mapaComPeca(extra: Partial<ReturnType<typeof novaPeca>> = {}) {
   const m = criarMapa();
@@ -141,4 +141,51 @@ test('atualizarLuzDaPeca limita o alcance, valida a cor, funde no histórico e r
   assert.equal(luz().radius, padrao.radius);
   assert.equal(luz().color, padrao.color);
   assert.equal(restaurarPadraoLuzDaPeca(store, 'inexistente'), false);
+});
+
+test('preset lanterna usa tonalidade branco-frio distinta da lamparina quente', () => {
+  const lanterna = presetDeLuz('lanterna')!;
+  const lamparina = presetDeLuz('lamparina')!;
+  assert.equal(lanterna.color, '#e2f0ff');
+  assert.notEqual(lanterna.color, lamparina.color);
+});
+
+test('luzesDisponiveisParaPeca e alternarLuzDaPeca respeitam inventário vazio da ficha', () => {
+  const { m, peca } = mapaComPeca();
+  const store = criarStore(m);
+  const semLuzes: Recursos = { pv: 10, pvMax: 10, pd: 6, pdMax: 6, luzes: [] };
+
+  const info = luzesDisponiveisParaPeca(store.documento, peca, semLuzes);
+  assert.deepEqual(info.presets, []);
+  assert.equal(info.ativa, false);
+
+  // Não cria lanterna nem lamparina quando o inventário da ficha não possui nenhuma fonte de luz
+  assert.equal(alternarLuzDaPeca(store, peca.id, { recursos: semLuzes }), null);
+  assert.equal(alternarLuzDaPeca(store, peca.id, { preset: 'lanterna', recursos: semLuzes }), null);
+  assert.equal(store.documento.tokens[peca.id]!.lightId, null);
+
+  // Se o inventário tem apenas lamparina, recusa lanterna e acende lamparina
+  const soLamparina: Recursos = { pv: 10, pvMax: 10, pd: 6, pdMax: 6, luzes: ['lamparina'] };
+  assert.equal(alternarLuzDaPeca(store, peca.id, { preset: 'lanterna', recursos: soLamparina }), null);
+  assert.deepEqual(alternarLuzDaPeca(store, peca.id, { recursos: soLamparina }), { ligada: true, preset: 'lamparina' });
+});
+
+test('atenderLuzPecaRemota valida posse da peça e itens de luz do inventário', () => {
+  const { m, peca } = mapaComPeca({ refs: [{ app: 'ficha', tipo: 'ficha', id: 'f1' }] });
+  const store = criarStore(m);
+  let rec: Recursos = { pv: 10, pvMax: 10, pd: 6, pdMax: 6, luzes: ['lamparina'] };
+  const ctx = { store: () => store, recursosDaPeca: () => rec };
+  const dono = { discordId: 'u1', nome: 'Jogador', papel: 'jogador' as const, fichas: ['f1'] };
+  const outro = { discordId: 'u2', nome: 'Outro', papel: 'jogador' as const, fichas: ['f2'] };
+
+  assert.equal(atenderLuzPecaRemota(ctx, { mapa: m.id, peca: peca.id, acao: 'alternar' }, outro).ok, false);
+  assert.equal(atenderLuzPecaRemota(ctx, { mapa: m.id, peca: peca.id, acao: 'definir', preset: 'lanterna' }, dono).ok, false);
+  assert.equal(atenderLuzPecaRemota(ctx, { mapa: m.id, peca: peca.id, acao: 'alternar' }, dono).ok, true);
+  assert.equal(store.documento.lights[store.documento.tokens[peca.id]!.lightId!]?.preset, 'lamparina');
+
+  rec = { pv: 10, pvMax: 10, pd: 6, pdMax: 6, luzes: ['lamparina', 'lanterna'] };
+  assert.equal(atenderLuzPecaRemota(ctx, { mapa: m.id, peca: peca.id, acao: 'definir', preset: 'lanterna' }, dono).ok, true);
+  assert.equal(store.documento.lights[store.documento.tokens[peca.id]!.lightId!]?.preset, 'lanterna');
+  assert.equal(atenderLuzPecaRemota(ctx, { mapa: m.id, peca: peca.id, acao: 'mirar', direcao: Math.PI }, dono).ok, true);
+  assert.equal(store.documento.lights[store.documento.tokens[peca.id]!.lightId!]?.cone?.direction, Math.PI);
 });

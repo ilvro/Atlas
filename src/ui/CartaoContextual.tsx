@@ -302,8 +302,9 @@ export function CartaoContextual({ s }: { s: SessaoDeEdicao }) {
     const prox = transicaoPertoDaPeca(m, token);
     const rec = ref ? recursosDaPeca(token) : null;
     const infoLuz = luzesDisponiveisParaPeca(m, token, rec);
-    const presetAtual = infoLuz.presetAtivo ?? infoLuz.presets[0] ?? 'lanterna';
-    const nomeLuz = rotuloDaLuz(presetAtual);
+    const semLuzNoInventario = infoLuz.presets.length === 0 && !infoLuz.ativa;
+    const presetAtual = infoLuz.presetAtivo ?? infoLuz.presets[0] ?? null;
+    const nomeLuz = semLuzNoInventario ? 'Sem luz' : rotuloDaLuz(presetAtual);
     const luzDaPeca = token.lightId ? m.lights[token.lightId] : undefined;
     acoes = (<>
       <button
@@ -311,7 +312,14 @@ export function CartaoContextual({ s }: { s: SessaoDeEdicao }) {
         class={`cartao-texto ${infoLuz.ativa ? 'ativo' : ''}`}
         data-testid="cartao-luz-peca"
         aria-pressed={infoLuz.ativa}
-        title={infoLuz.ativa ? `Apagar ${nomeLuz} (L) · Q/E giram o facho` : `Acender ${nomeLuz} (L) · Q/E giram o facho`}
+        disabled={semLuzNoInventario}
+        title={
+          semLuzNoInventario
+            ? 'Sem fonte de luz no inventário da ficha (adicione lanterna ou lamparina no Dossiê)'
+            : infoLuz.ativa
+              ? `Apagar ${nomeLuz} (L) · Q/E giram o facho`
+              : `Acender ${nomeLuz} (L) · Q/E giram o facho`
+        }
         onClick={() => {
           editar(() => { alternarLuzDaPeca(st, token.id, { recursos: rec }); });
         }}
@@ -347,7 +355,7 @@ export function CartaoContextual({ s }: { s: SessaoDeEdicao }) {
           )}
         </span>
       )}
-      {rec?.luzes && rec.luzes.length > 1 && (
+      {infoLuz.presets.length > 1 && presetAtual && (
         <select
           class="cartao-select"
           data-testid="cartao-luz-preset"
