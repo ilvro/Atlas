@@ -1,3 +1,4 @@
+import { lerMapa } from '../domain/migracoes.ts';
 import { json, texto, type FerramentaDaPonte } from '#mesa/ponte';
 import { arranjar, type Padrao, type PedidoDeArranjo } from '../authoring/arranjo.ts';
 import { caminho, type PedidoDeCaminho } from '../authoring/caminho.ts';
@@ -36,6 +37,8 @@ export interface ContextoDeEscrita {
   campanhaAtiva?: () => string | null;
   /** Grava o mapa aberto pelo mesmo caminho do botão Gravar (o app liga `gravarMapa`); resolve com a revisão gravada. Conflito e falhas sobem como erro. */
   salvar?: () => Promise<{ revisao: number }>;
+  /** Já há um mapa gravado com este id? */
+  existe?: (id: string) => Promise<boolean>;
   /** Toca o momento do mapa aberto pelo mesmo executor do painel (o app liga `tocarMomentoDoMapa`); resolve ao terminar. */
   tocarMomento?: (id: string) => Promise<'fim' | 'cancelado'>;
   /** Para o momento em curso (o app liga `pararMomento`); usado quando o teste estoura o tempo. */
@@ -153,6 +156,24 @@ const unidades = 'UNIDADES: coordenadas em METROS (origem no canto superior esqu
 
 export function ferramentasDeEscrita(ctx: ContextoDeEscrita): FerramentaDaPonte[] {
   return [
+    {
+      nome: 'atlas_mapa_receber',
+      descricao: 'Interna: grava na campanha um documento de mapa pronto (em metros), sempre como mapa novo.',
+      esquema: { type: 'object', properties: { mapa: { type: 'object' } }, required: ['mapa'], additionalProperties: false },
+      anotacoes: { destrutiva: false },
+      async executar(args) {
+        const repo = ctx.repo();
+        if (!repo) throw new Error('O Atlas ainda não terminou de iniciar.');
+        const mapa = lerMapa(args.mapa);
+        validarMapa(mapa);
+        // Nunca por cima do que é do mestre: um id que já existe é recusado.
+        if (await ctx.existe?.(mapa.id)) throw new Error(`Já existe um mapa com o id “${mapa.id}”; nada foi gravado.`);
+        const gravado = await repo.salvar(mapa);
+        await ctx.sincronizarCampanha?.(gravado);
+        await ctx.atualizarLista?.();
+        return [texto(JSON.stringify({ id: gravado.id, nome: gravado.name, revisao: gravado.revision, campanhaId: gravado.campanhaId }))];
+      },
+    },
     {
       nome: 'atlas_mapa_criar',
       descricao: 'Cria e abre mapa novo em metros (padrão 45×30; grid 1,5 m). Detalhes: plataforma_guia ferramentas-atlas.',

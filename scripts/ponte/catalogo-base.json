@@ -2892,6 +2892,26 @@
     }
   },
   {
+    "nome": "atlas_mapa_receber",
+    "descricao": "Interna: grava na campanha um documento de mapa pronto (em metros), sempre como mapa novo.",
+    "esquema": {
+      "type": "object",
+      "properties": {
+        "mapa": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "mapa"
+      ],
+      "additionalProperties": false
+    },
+    "app": "atlas",
+    "anotacoes": {
+      "destrutiva": false
+    }
+  },
+  {
     "nome": "atlas_mapas_listar",
     "descricao": "Lista mapas salvos no Atlas (id, nome, tamanho, contagens, campanha e datas). Diz qual mapa está aberto.",
     "esquema": {

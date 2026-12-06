@@ -620,7 +620,7 @@ export function textoDoGuia(secoes: SecaoDoGuia[], secao?: unknown, aviso?: stri
 }
 
 /** Ferramentas internas: chamadas pelo próprio servidor, escondidas do `tools/list`. */
-export const FERRAMENTAS_INTERNAS_OCULTAS = ['jukebox_preset_receber', 'jukebox_preset_abrir_receber', 'atelie_imagem_receber'];
+export const FERRAMENTAS_INTERNAS_OCULTAS = ['jukebox_preset_receber', 'jukebox_preset_abrir_receber', 'atelie_imagem_receber', 'atlas_mapa_receber'];
 
 export interface ResultadoMcp {
   [k: string]: unknown;

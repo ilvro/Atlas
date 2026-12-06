@@ -9,7 +9,7 @@ import { DESCRICAO_ORDEM2_CONSULTAR, ESQUEMA_ORDEM2_CONSULTAR } from './ordem2.t
 export const APPS_CONHECIDOS = ['atlas', 'mesa', 'ficha', 'atelie', 'jukebox'];
 
 /** Ferramentas internas (chamadas pelo próprio servidor MCP): nunca entram no catálogo base. */
-export const FERRAMENTAS_INTERNAS = ['jukebox_preset_receber', 'jukebox_preset_abrir_receber', 'atelie_imagem_receber'];
+export const FERRAMENTAS_INTERNAS = ['jukebox_preset_receber', 'jukebox_preset_abrir_receber', 'atelie_imagem_receber', 'atlas_mapa_receber'];
 
 export interface ItemCatalogoBase {
   nome: string;

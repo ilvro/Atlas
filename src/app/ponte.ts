@@ -41,6 +41,7 @@ const cliente = conectarPonte({
           throw erro;
         }
       },
+      existe: async id => !!(await servicos.value?.repo.obter(id)),
       tocarMomento: tocarMomentoDoMapa, pararMomento,
     }),
   ],

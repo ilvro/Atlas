@@ -10,7 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { criarPonte } from '../../scripts/ponte/servidor.ts';
-import { criarServidorMcp, lerGuia, converterConteudo, anotacoesDaFerramenta, SEM_PONTE, CAMINHO_CATALOGO_BASE_PADRAO, type McpOpcoes } from '../../scripts/ponte/mcp.ts';
+import { criarServidorMcp, lerGuia, converterConteudo, anotacoesDaFerramenta, SEM_PONTE, CAMINHO_CATALOGO_BASE_PADRAO, type McpOpcoes, FERRAMENTAS_INTERNAS_OCULTAS } from '../../scripts/ponte/mcp.ts';
 import { gerarCatalogoBase, ferramentasDoAtlasDoCodigo, ferramentasDoIrmaoDoCodigo, IRMAOS_DO_CATALOGO, pastaDoIrmao, FERRAMENTAS_LOCAIS_CATALOGO } from '../../scripts/ponte/catalogo.ts';
 
 const esperar = async (cond: () => boolean | Promise<boolean>, ms = 3000) => {
@@ -731,6 +731,7 @@ test('todas as ferramentas do Atlas e da Mesa declaram anotacoes e trazem annota
     const { tools } = await client.listTools();
     const atlasENomes = [...atlasTools.map(t => t.nome), ...mesaTools.map(t => t.nome)];
     for (const nome of atlasENomes) {
+      if (FERRAMENTAS_INTERNAS_OCULTAS.includes(nome)) continue;
       const tool = tools.find(t => t.name === nome);
       if (tool) {
         assert.ok(tool.annotations, `Ferramenta "${nome}" deve trazer annotations no tools/list`);

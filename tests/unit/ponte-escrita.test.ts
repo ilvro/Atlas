@@ -1,3 +1,4 @@
+import { FERRAMENTAS_INTERNAS_OCULTAS } from '../../scripts/ponte/mcp.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { catalogo, ferramentasDeLeitura, resumirMapa } from '../../src/app/ponte-leitura.ts';
@@ -32,7 +33,7 @@ const terra = { acao: 'pintar', material: 'terra', forma: { faixa: [[0, 5], [10,
 
 test('as ferramentas têm nome, descrição com unidades e esquema de objeto', () => {
   const { f } = montar();
-  assert.deepEqual(Object.keys(f), ['atlas_mapa_criar', 'atlas_andares', 'atlas_terreno', 'atlas_caminho', 'atlas_comodos', 'atlas_mobiliar', 'atlas_edificio', 'atlas_paredes', 'atlas_portas', 'atlas_objetos', 'atlas_espalhar', 'atlas_arranjo', 'atlas_luzes', 'atlas_ambiente', 'atlas_regioes', 'atlas_presenca', 'atlas_notas', 'atlas_momento', 'atlas_momento_testar', 'atlas_remover', 'atlas_mover', 'atlas_salvar', 'atlas_desfazer']);
+  assert.deepEqual(Object.keys(f), ['atlas_mapa_receber', 'atlas_mapa_criar', 'atlas_andares', 'atlas_terreno', 'atlas_caminho', 'atlas_comodos', 'atlas_mobiliar', 'atlas_edificio', 'atlas_paredes', 'atlas_portas', 'atlas_objetos', 'atlas_espalhar', 'atlas_arranjo', 'atlas_luzes', 'atlas_ambiente', 'atlas_regioes', 'atlas_presenca', 'atlas_notas', 'atlas_momento', 'atlas_momento_testar', 'atlas_remover', 'atlas_mover', 'atlas_salvar', 'atlas_desfazer']);
   for (const x of Object.values(f)) { assert.ok(x.descricao.length > 60 && x.descricao.length <= 180, x.nome); assert.equal(x.esquema.type, 'object'); }
   assert.match(f.atlas_comodos!.descricao, /CÉLULAS/);
   assert.match(f.atlas_terreno!.descricao, /METROS/);
@@ -491,14 +492,14 @@ test('as ferramentas do Atlas têm descrições curtas e ficam dentro do orçame
   const ctxE = { store: () => null, repo: () => null, abrirMapa: async () => {} };
   const todas = [...ferramentasDeLeitura(ctxL), ...ferramentasDeEscrita(ctxE)];
   // A contagem existe para forçar a decisão de nível (SEMPRE ou sob demanda) de cada ferramenta nova do Atlas.
-  assert.equal(todas.length, 31);
+  assert.equal(todas.length, 32);
   for (const f of todas) {
     assert.ok(f.descricao.length <= 800, `${f.nome} passou de 800 caracteres: ${f.descricao.length}`);
     assert.ok(f.descricao.length >= 40, `${f.nome} descrição muito curta: ${f.descricao.length}`);
   }
   const bytes = Buffer.byteLength(JSON.stringify(todas.filter(f => SEMPRE.includes(f.nome))));
   assert.ok(bytes < 16_000, `Esperava soma das atlas_* em SEMPRE menor que 16 KB (16000 bytes), obteve ${bytes}`);
-  const totalBytes = Buffer.byteLength(JSON.stringify(todas));
+  const totalBytes = Buffer.byteLength(JSON.stringify(todas.filter(f => !FERRAMENTAS_INTERNAS_OCULTAS.includes(f.nome))));   // as internas o assistente não vê
   assert.ok(totalBytes < 31_000, `Esperava soma total das ferramentas menor que 31 KB (31000 bytes), obteve ${totalBytes}`);
 });
 
@@ -813,3 +814,13 @@ test('atlas_portas e atlas_objetos criam transições entre mapas e resumirMapa 
   );
 });
 
+
+test('atlas_mapa_receber: grava um mapa pronto como novo e nunca por cima de um que existe', async () => {
+  const salvos: string[] = [], existentes = new Set(['ja-existe']);
+  const f = ferramentasDeEscrita({ store: () => null, repo: () => ({ salvar: async (m: any) => { salvos.push(m.id); return m; } }) as any, abrirMapa: async () => {}, existe: async (id: string) => existentes.has(id) }).find(x => x.nome === 'atlas_mapa_receber')!;
+  await f.executar({ mapa: criarMapa({ id: 'novo', nome: 'Novo' }) });
+  assert.deepEqual(salvos, ['novo']);
+  await assert.rejects(async () => f.executar({ mapa: criarMapa({ id: 'ja-existe' }) }), /nada foi gravado/);
+  await assert.rejects(async () => f.executar({ mapa: { schema: 'outro' } }));
+  assert.deepEqual(salvos, ['novo']);
+});
