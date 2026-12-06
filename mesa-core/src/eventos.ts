@@ -46,7 +46,7 @@ interface Entrada { natureza: Natureza; dono: AppId; validar: Validador }
 export const CATALOGO: Readonly<Record<string, Entrada>> = {
   'mesa.resposta': { natureza: 'fato', dono: 'mesa', validar: d => ehObj(d) && typeof d.ok === 'boolean' ? null : '“ok” deve ser booleano.' },
   'mesa.sessao-iniciada': { natureza: 'fato', dono: 'mesa', validar: ref('sessao') },
-  'ficha.rolagem': { natureza: 'fato', dono: 'ficha', validar: todos(ref('ficha'), texto('titulo'), num('total'), num('modificador', true)) },
+  'ficha.rolagem': { natureza: 'fato', dono: 'ficha', validar: todos(ref('ficha'), texto('titulo'), num('total'), num('modificador', true), num('ra', true), num('rb', true)) },
   'ficha.recursos': { natureza: 'fato', dono: 'ficha', validar: todos(ref('ficha'), num('pv'), num('pvMax'), num('pd'), num('pdMax')) },
   'atlas.cena-aberta': { natureza: 'fato', dono: 'atlas', validar: ref('mapa') },
   'atlas.regiao-entrou': { natureza: 'fato', dono: 'atlas', validar: todos(ref('mapa'), ref('regiao')) },
@@ -82,6 +82,14 @@ export const CATALOGO: Readonly<Record<string, Entrada>> = {
     if (!ehObj(d) || typeof d.mapa !== 'string' || typeof d.peca !== 'string') return '“mapa” e “peca” devem ser texto.';
     if (!Array.isArray(d.position) || d.position.length !== 2 || !d.position.every(Number.isFinite)) return '“position” deve ser [x, y].';
     if (d.levelId !== undefined && d.levelId !== null && typeof d.levelId !== 'string') return '“levelId” deve ser texto ou nulo.';
+    return null;
+  } },
+  /** Online: um jogador pede para acender, apagar, trocar ou mirar a fonte de luz da própria peça. */
+  'atlas.luz-peca': { natureza: 'pedido', dono: 'atlas', validar: d => {
+    if (!ehObj(d) || typeof d.mapa !== 'string' || !d.mapa || typeof d.peca !== 'string' || !d.peca) return '“mapa” e “peca” devem ser texto não vazio.';
+    if (d.acao !== 'alternar' && d.acao !== 'definir' && d.acao !== 'mirar') return '“acao” deve ser “alternar”, “definir” ou “mirar”.';
+    if (d.preset !== undefined && d.preset !== null && typeof d.preset !== 'string') return '“preset” deve ser texto ou nulo.';
+    if (d.direcao !== undefined && !Number.isFinite(d.direcao)) return '“direcao” deve ser número.';
     return null;
   } },
   /** Online: pede à sala as fichas conhecidas. */

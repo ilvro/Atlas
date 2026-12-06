@@ -9,7 +9,10 @@ const ate = async (ok: () => boolean, limite = 1000) => { const t = Date.now(); 
 const abertos: Barramento[] = [];
 const novo = (app: Barramento['app'], extra: Parameters<typeof criarBarramento>[0] extends infer O ? Partial<O> : never = {}) => { const b = criarBarramento({ app, aviso: () => {}, ...extra }); abertos.push(b); return b; };
 
-test('validarEvento aceita o formato do catálogo', () => assert.equal(validarEvento(base()).ok, true));
+test('validarEvento aceita o formato do catálogo', () => {
+  assert.equal(validarEvento(base()).ok, true);
+  assert.equal(validarEvento(base({ dados: { ficha, titulo: 'Luta', total: 14, modificador: 2, ra: 8, rb: 4 } })).ok, true);
+});
 
 test('validarEvento recusa por formato, contrato, tipo, dono e dados', () => {
   const motivo = (v: unknown) => { const r = validarEvento(v); return r.ok ? 'ok' : r.motivo; };
@@ -21,6 +24,8 @@ test('validarEvento recusa por formato, contrato, tipo, dono e dados', () => {
   assert.equal(motivo(base({ app: 'atlas' })), 'dono');
   assert.equal(motivo(base({ dados: { ficha: 'x', titulo: 'a', total: 1 } })), 'dados');
   assert.equal(motivo(base({ dados: { ficha, titulo: 'a', total: Number.NaN } })), 'dados');
+  assert.equal(motivo(base({ dados: { ficha, titulo: 'a', total: 10, ra: '8' } })), 'dados');
+  assert.equal(motivo(base({ dados: { ficha, titulo: 'a', total: 10, rb: Number.NaN } })), 'dados');
 });
 
 test('pedidos podem vir de qualquer aplicativo; fatos só do dono', () => {
