@@ -168,6 +168,194 @@
     "app": "atelie"
   },
   {
+    "nome": "atelie_camadas_editar",
+    "descricao": "Ajusta camadas existentes (posição, tamanho, rotação, opacidade, blend, visibilidade, nome ou ordem). Aceita px ou *Rel (0..1). Detalhes: plataforma_guia ferramentas-atelie.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "id",
+        "alteracoes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "De atelie_documentos_listar."
+        },
+        "alteracoes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "description": "Lista de ajustes por layerId (de atelie_camadas_listar).",
+          "items": {
+            "type": "object",
+            "required": [
+              "layerId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "layerId": {
+                "type": "string",
+                "description": "Id da camada (de atelie_camadas_listar)."
+              },
+              "nome": {
+                "type": "string",
+                "description": "Novo nome da camada."
+              },
+              "x": {
+                "type": "number",
+                "description": "Posição X em px."
+              },
+              "y": {
+                "type": "number",
+                "description": "Posição Y em px."
+              },
+              "largura": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Largura em px."
+              },
+              "altura": {
+                "type": "number",
+                "minimum": 1,
+                "description": "Altura em px."
+              },
+              "xRel": {
+                "type": "number",
+                "description": "Posição X em fração 0..1 da página."
+              },
+              "yRel": {
+                "type": "number",
+                "description": "Posição Y em fração 0..1 da página."
+              },
+              "larguraRel": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Largura em fração 0..1 da página."
+              },
+              "alturaRel": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Altura em fração 0..1 da página."
+              },
+              "rotacao": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360,
+                "description": "Rotação em graus (-360 a 360)."
+              },
+              "opacidade": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Opacidade (0 a 1)."
+              },
+              "blend": {
+                "type": "string",
+                "enum": [
+                  "normal",
+                  "multiply",
+                  "screen",
+                  "overlay",
+                  "soft-light",
+                  "hard-light",
+                  "darken",
+                  "lighten",
+                  "color-dodge",
+                  "color-burn",
+                  "difference",
+                  "exclusion",
+                  "hue",
+                  "saturation",
+                  "color",
+                  "luminosity",
+                  "linear-dodge",
+                  "linear-burn",
+                  "lighter-color",
+                  "darker-color"
+                ],
+                "description": "Modo de mesclagem (normal, multiply…)."
+              },
+              "visivel": {
+                "type": "boolean",
+                "description": "Se a camada aparece."
+              },
+              "indice": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Nova posição na pilha (0 = fundo)."
+              }
+            }
+          }
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolve também a imagem do documento pronto (para conferir e corrigir)."
+        }
+      }
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": true
+    }
+  },
+  {
+    "nome": "atelie_camadas_listar",
+    "descricao": "Lista as camadas do documento (de baixo para cima) com id, tipo, caixa, rotação, opacidade, blend, visibilidade e origem. Detalhes: plataforma_guia ferramentas-atelie.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Id do documento (de atelie_documentos_listar)."
+        }
+      }
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "leitura": true
+    }
+  },
+  {
+    "nome": "atelie_camadas_remover",
+    "descricao": "Remove camadas específicas pelos layerIds (de atelie_camadas_listar), limpando campos ligados a elas. Detalhes: plataforma_guia ferramentas-atelie.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "id",
+        "layerIds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "De atelie_documentos_listar."
+        },
+        "layerIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "string"
+          },
+          "description": "Ids das camadas a remover (de atelie_camadas_listar)."
+        },
+        "ver": {
+          "type": "boolean",
+          "description": "Devolve também a imagem do documento pronto (para conferir e corrigir)."
+        }
+      }
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": true
+    }
+  },
+  {
     "nome": "atelie_documento_acabar",
     "descricao": "Dá acabamento a um documento: papel, idade, envelhecimento (queimado, molhado…), silhueta (rasgado…) e anotações à mão. Use depois de criar. Reaplicar troca o acabamento anterior. Detalhes: plataforma_guia ferramentas-atelie.",
     "esquema": {
@@ -196,6 +384,10 @@
             "novo",
             "usado",
             "antigo",
+            "pergaminho-secular",
+            "caderno-campo",
+            "manchado-tinta",
+            "sangue-borda",
             "arquivo-morto",
             "queimado",
             "molhado",
@@ -607,6 +799,10 @@
                 "novo",
                 "usado",
                 "antigo",
+                "pergaminho-secular",
+                "caderno-campo",
+                "manchado-tinta",
+                "sangue-borda",
                 "arquivo-morto",
                 "queimado",
                 "molhado",
@@ -785,6 +981,10 @@
                 "novo",
                 "usado",
                 "antigo",
+                "pergaminho-secular",
+                "caderno-campo",
+                "manchado-tinta",
+                "sangue-borda",
                 "arquivo-morto",
                 "queimado",
                 "molhado",
@@ -1023,7 +1223,32 @@
         }
       }
     },
-    "app": "atelie"
+    "app": "atelie",
+    "anotacoes": {
+      "leitura": true
+    }
+  },
+  {
+    "nome": "atelie_documento_remover",
+    "descricao": "Remove um documento arquivado (vai para a lixeira), fecha a aba, desvincula verso e remove a pista da campanha. Detalhes: plataforma_guia ferramentas-atelie.",
+    "esquema": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Id do documento (de atelie_documentos_listar)."
+        }
+      }
+    },
+    "app": "atelie",
+    "anotacoes": {
+      "destrutiva": true,
+      "idempotente": false
+    }
   },
   {
     "nome": "atelie_documento_ver",
@@ -1063,7 +1288,10 @@
         }
       }
     },
-    "app": "atelie"
+    "app": "atelie",
+    "anotacoes": {
+      "leitura": true
+    }
   },
   {
     "nome": "atelie_documentos_listar",
@@ -1078,7 +1306,10 @@
         }
       }
     },
-    "app": "atelie"
+    "app": "atelie",
+    "anotacoes": {
+      "leitura": true
+    }
   },
   {
     "nome": "atelie_elementos_listar",
@@ -1105,7 +1336,10 @@
         }
       }
     },
-    "app": "atelie"
+    "app": "atelie",
+    "anotacoes": {
+      "leitura": true
+    }
   },
   {
     "nome": "atelie_imagem_definir",
@@ -1176,7 +1410,10 @@
         }
       }
     },
-    "app": "atelie"
+    "app": "atelie",
+    "anotacoes": {
+      "leitura": true
+    }
   },
   {
     "nome": "atelie_tela_criar",

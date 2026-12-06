@@ -10,7 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { criarPonte } from '../../scripts/ponte/servidor.ts';
-import { criarServidorMcp, lerGuia, converterConteudo, anotacoesDaFerramenta, SEM_PONTE, CAMINHO_CATALOGO_BASE_PADRAO, type McpOpcoes, FERRAMENTAS_INTERNAS_OCULTAS } from '../../scripts/ponte/mcp.ts';
+import { criarServidorMcp, lerGuia, converterConteudo, anotacoesDaFerramenta, ehLeitura, SEM_PONTE, CAMINHO_CATALOGO_BASE_PADRAO, type McpOpcoes, FERRAMENTAS_INTERNAS_OCULTAS } from '../../scripts/ponte/mcp.ts';
 import { gerarCatalogoBase, ferramentasDoAtlasDoCodigo, ferramentasDoIrmaoDoCodigo, IRMAOS_DO_CATALOGO, pastaDoIrmao, FERRAMENTAS_LOCAIS_CATALOGO } from '../../scripts/ponte/catalogo.ts';
 
 const esperar = async (cond: () => boolean | Promise<boolean>, ms = 3000) => {
@@ -68,6 +68,8 @@ test('anotações MCP: readOnlyHint nas de leitura e destructiveHint: false nas 
   assert.deepEqual(anotacoesDaFerramenta('atlas_mapa_ler'), { readOnlyHint: true });
   assert.deepEqual(anotacoesDaFerramenta('atlas_o_que_vejo'), { readOnlyHint: true });
   assert.deepEqual(anotacoesDaFerramenta('atlas_ver_mapa'), { readOnlyHint: true });
+  assert.equal(ehLeitura('atelie_documento_ver'), true);
+  assert.deepEqual(anotacoesDaFerramenta('atelie_documento_ver'), { readOnlyHint: true });
   assert.deepEqual(anotacoesDaFerramenta('atlas_remover'), { destructiveHint: true });
   assert.deepEqual(anotacoesDaFerramenta('atlas_abrir'), { readOnlyHint: false, destructiveHint: false });
   assert.deepEqual(anotacoesDaFerramenta('mesa_abrir_apps'), { readOnlyHint: false, destructiveHint: false });
@@ -891,4 +893,37 @@ test('catálogo base: toda citação de "plataforma_guia ferramentas-X" tem o ar
     assert.ok(secoes.includes(t.nome), `${t.nome} não tem seção em ferramentas-${m[1]}.md`);
   }
   assert.ok(citadas > 20);
+});
+
+test('catálogo base: atelie_documento_ver e atelie_camadas_listar são leitura (plataforma_executar); remover/editar camadas são destrutivas', async () => {
+  const { server, fechar } = criarServidorMcp({
+    url: 'ws://127.0.0.1:1/__ponte',
+    lerToken: () => { throw new Error('sem token'); },
+    arquivoDoCache: path.join(os.tmpdir(), `vazio-atelie-${Date.now()}`, 'ferramentas.json'),
+    arquivoDoCatalogoBase: CAMINHO_CATALOGO_BASE_PADRAO,
+  });
+  const client = new Client({ name: 't', version: '0' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  try {
+    const res: any = await client.callTool({
+      name: 'plataforma_ferramentas',
+      arguments: { nomes: ['atelie_documento_ver', 'atelie_camadas_listar', 'atelie_documento_remover', 'atelie_camadas_editar', 'atelie_camadas_remover'] },
+    });
+    const carregadas = res.content
+      .map((c: any) => { try { return JSON.parse(c.text); } catch { return null; } })
+      .filter((x: any) => x && typeof x.nome === 'string');
+    const porNome = Object.fromEntries(carregadas.map((x: any) => [x.nome, x]));
+    assert.equal(porNome.atelie_documento_ver.executor, 'plataforma_executar');
+    assert.equal(porNome.atelie_documento_ver.anotacoes.readOnlyHint, true);
+    assert.equal(porNome.atelie_camadas_listar.executor, 'plataforma_executar');
+    assert.equal(porNome.atelie_camadas_listar.anotacoes.readOnlyHint, true);
+    assert.equal(porNome.atelie_documento_remover.executor, 'plataforma_executar_destrutiva');
+    assert.equal(porNome.atelie_documento_remover.anotacoes.destructiveHint, true);
+    assert.equal(porNome.atelie_camadas_editar.executor, 'plataforma_executar_destrutiva');
+    assert.equal(porNome.atelie_camadas_remover.executor, 'plataforma_executar_destrutiva');
+  } finally {
+    await fechar();
+    await client.close();
+  }
 });

@@ -181,7 +181,8 @@ export function ehLeitura(nome: string): boolean {
     nome.endsWith('_ler') ||
     nome.endsWith('_listar') ||
     nome.endsWith('_o_que_vejo') ||
-    nome.endsWith('_ver_mapa')
+    nome.endsWith('_ver_mapa') ||
+    nome.endsWith('_ver')
   );
 }
 
