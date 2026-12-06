@@ -213,7 +213,7 @@ export const FAMILIAS: readonly Familia[] = [
   f('religiao', 'orgao-de-tubos', 'Órgão de tubos', ['orgao-de-tubos'], { generos: ['fantasia', 'investigacao', 'colonial', 'vitoriano'] }),
   f('religiao', 'crucifixo', 'Adorno de igreja', ['crucifixo', 'icone.parede', 'vitral', 'pia-de-agua-benta'], { generos: ['fantasia', 'investigacao', 'colonial', 'vitoriano'] }),
   // Tumba no deserto
-  f('religiao', 'sarcofago-de-pe', 'Sarcófago de tumba', ['sarcofago-de-pe', 'sarcofago-vazio', 'tampa-de-sarcofago'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
+  f('religiao', 'sarcofago-de-pe', 'Sarcófago de tumba', ['sarcofago-de-pe', 'sarcofago-de-arca', 'sarcofago-vazio', 'tampa-de-sarcofago'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'pilar-de-tumba', 'Pilar de tumba', ['pilar-de-tumba'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'ampulheta', 'Ampulheta', ['ampulheta-em-pedestal'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
   f('religiao', 'espelho-de-latao', 'Espelho de latão', ['espelho-de-latao'], { generos: ['antiguidade', 'deserto', 'fantasia'] }),
